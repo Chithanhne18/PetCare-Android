@@ -3,11 +3,12 @@
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
 
-    <color name="primary">#FF0F766E</color>
-    <color name="primary_dark">#FF115E59</color>
-    <color name="primary_light">#FF14B8A6</color>
-    <color name="primary_soft">#FFCCFBF1</color>
-    <color name="primary_bg">#FFF0FDFA</color>
+    <!-- Bảng màu chủ đạo: Xanh da trời kết hợp Xanh biển -->
+    <color name="primary">#FF0284C7</color>
+    <color name="primary_dark">#FF0369A1</color>
+    <color name="primary_light">#FF38BDF8</color>
+    <color name="primary_soft">#FFE0F2FE</color>
+    <color name="primary_bg">#FFF0F9FF</color>
 
     <color name="accent">#FFD97706</color>
     <color name="accent_soft">#FFFEF3C7</color>

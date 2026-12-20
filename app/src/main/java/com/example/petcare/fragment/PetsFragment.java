@@ -74,6 +74,17 @@ public class PetsFragment extends Fragment {
         petDAO = new PetDAO(requireContext());
         sessionManager = new SessionManager(requireContext());
         petAdapter = new PetAdapter(requireContext(), petList);
+        petAdapter.setOnStatusToggleListener(pet -> {
+            boolean nextState = !pet.isCaredToday();
+            petDAO.updateCareStatus(pet.getId(), nextState);
+            Toast.makeText(requireContext(),
+                    nextState
+                            ? "Đã hoàn thành chăm sóc cho " + pet.getName() + " hôm nay!"
+                            : "Đã chuyển " + pet.getName() + " về cần chăm sóc",
+                    Toast.LENGTH_SHORT).show();
+            loadPets(edtSearchPet.getText().toString());
+            notifyParentChanged();
+        });
         lvPets.setAdapter(petAdapter);
 
         fabAddPet.setOnClickListener(v ->

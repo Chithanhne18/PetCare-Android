@@ -20,9 +20,9 @@ import java.util.regex.Pattern;
  */
 public class MarkdownFormatter {
 
-    private static final int COLOR_HEADING = Color.parseColor("#0F766E");
+    private static final int COLOR_HEADING = Color.parseColor("#0369A1");
     private static final int COLOR_BOLD = Color.parseColor("#0F172A");
-    private static final int COLOR_BULLET = Color.parseColor("#0F766E");
+    private static final int COLOR_BULLET = Color.parseColor("#0284C7");
     private static final int COLOR_CODE_BG = Color.parseColor("#E2E8F0");
 
     private static final Pattern NUMBERED_PATTERN = Pattern.compile("^(\\d+[.)])\\s+(.*)$");

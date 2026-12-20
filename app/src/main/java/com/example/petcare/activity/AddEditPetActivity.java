@@ -58,7 +58,7 @@ public class AddEditPetActivity extends AppCompatActivity {
     private static final String[] CAT_IMAGES = {"pet_british_shorthair", "pet_persian", "pet_munchkin", "pet_ragdoll"};
 
     private ImageButton btnBack;
-    private TextView tvTitle, tvAgeLabel, tvWeightLabel;
+    private TextView tvTitle, tvAgeLabel, tvWeightLabel, tvCaredHint;
     private ImageView imgPreview;
     private EditText edtPetName, edtNextTask, edtPetNote;
     private RadioGroup rgSpecies;
@@ -66,7 +66,7 @@ public class AddEditPetActivity extends AppCompatActivity {
     private Spinner spnBreed;
     private SeekBar sbAge, sbWeight;
     private Switch swCaredToday;
-    private Button btnPickGallery, btnTakePhoto, btnSave, btnDelete;
+    private Button btnPickGallery, btnTakePhoto, btnMarkCareDone, btnSave, btnDelete;
 
     private PetDAO petDAO;
     private SessionManager sessionManager;
@@ -84,7 +84,7 @@ public class AddEditPetActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_add_edit_pet);
-        InsetsHelper.applyRootInsets(this, R.id.main, true);
+        InsetsHelper.applyRootInsetsWithIme(this, R.id.main, true);
 
         registerPhotoLaunchers();
         initViews();
@@ -150,8 +150,19 @@ public class AddEditPetActivity extends AppCompatActivity {
             }
         }
 
-        btnSave.setOnClickListener(v -> savePet());
+        btnMarkCareDone.setOnClickListener(v -> {
+            swCaredToday.setChecked(true);
+            savePet(true);
+        });
+        btnSave.setOnClickListener(v -> savePet(false));
         btnDelete.setOnClickListener(v -> confirmDelete());
+        swCaredToday.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            if (tvCaredHint != null) {
+                tvCaredHint.setText(isChecked
+                        ? "Đã chọn hoàn thành hôm nay. Nhấn Lưu để quay lại."
+                        : "Chưa hoàn thành hôm nay. Bật hoặc nhấn Hoàn thành.");
+            }
+        });
     }
 
     private void registerPhotoLaunchers() {
@@ -251,7 +262,9 @@ public class AddEditPetActivity extends AppCompatActivity {
         sbWeight = findViewById(R.id.sbWeight);
         edtNextTask = findViewById(R.id.edtNextTask);
         swCaredToday = findViewById(R.id.swCaredToday);
+        tvCaredHint = findViewById(R.id.tvCaredHint);
         edtPetNote = findViewById(R.id.edtPetNote);
+        btnMarkCareDone = findViewById(R.id.btnMarkCareDone);
         btnSave = findViewById(R.id.btnSavePet);
         btnDelete = findViewById(R.id.btnDeletePet);
     }
@@ -280,6 +293,8 @@ public class AddEditPetActivity extends AppCompatActivity {
     private void populateForEdit(Pet pet) {
         tvTitle.setText("Chỉnh sửa hồ sơ thú cưng");
         btnDelete.setVisibility(View.VISIBLE);
+        btnMarkCareDone.setVisibility(pet.isCaredToday() ? View.GONE : View.VISIBLE);
+        btnSave.setText("Lưu thay đổi");
 
         edtPetName.setText(pet.getName());
         boolean isDog = !"Mèo".equalsIgnoreCase(pet.getSpecies());
@@ -306,7 +321,7 @@ public class AddEditPetActivity extends AppCompatActivity {
         edtPetNote.setText(pet.getNote());
     }
 
-    private void savePet() {
+    private void savePet(boolean fromCompleteButton) {
         String name = edtPetName.getText().toString().trim();
         if (name.isEmpty()) {
             Toast.makeText(this, "Vui lòng nhập tên thú cưng", Toast.LENGTH_SHORT).show();
@@ -318,7 +333,7 @@ public class AddEditPetActivity extends AppCompatActivity {
         int ageMonths = Math.max(1, sbAge.getProgress());
         double weightKg = Math.max(5, sbWeight.getProgress()) / 10.0;
         String task = edtNextTask.getText().toString().trim();
-        int cared = swCaredToday.isChecked() ? 1 : 0;
+        int cared = (fromCompleteButton || swCaredToday.isChecked()) ? 1 : 0;
         String note = edtPetNote.getText().toString().trim();
 
         if (editingPet == null) {
@@ -336,7 +351,11 @@ public class AddEditPetActivity extends AppCompatActivity {
             editingPet.setIsCaredToday(cared);
             editingPet.setNote(note);
             petDAO.updatePet(editingPet);
-            Toast.makeText(this, "Đã cập nhật " + name, Toast.LENGTH_SHORT).show();
+            Toast.makeText(this,
+                    fromCompleteButton
+                            ? "Đã hoàn thành chăm sóc cho " + name + " hôm nay!"
+                            : "Đã cập nhật " + name,
+                    Toast.LENGTH_SHORT).show();
         }
         finish();
     }

@@ -173,7 +173,6 @@ public class WeatherApiClient {
             JSONObject obj = arr.getJSONObject(i);
             double lat = obj.getDouble("lat");
             double lon = obj.getDouble("lon");
-            if (isDuplicateCoord(list, lat, lon)) continue;
 
             String name = obj.optString("name", "");
             JSONObject localNames = obj.optJSONObject("local_names");
@@ -193,18 +192,36 @@ public class WeatherApiClient {
                 if (sub.length() > 0) sub.append(", ");
                 sub.append("VN".equalsIgnoreCase(country) ? "Việt Nam" : country);
             }
-            list.add(new LocationItem(name, sub.toString(), lat, lon));
+            String subtitle = sub.toString();
+
+            if (isDuplicateLocation(list, name, subtitle, lat, lon)) continue;
+            list.add(new LocationItem(name, subtitle, lat, lon));
         }
         return list;
     }
 
-    private boolean isDuplicateCoord(List<LocationItem> existing, double lat, double lon) {
+    private boolean isDuplicateLocation(List<LocationItem> existing, String name,
+                                        String subtitle, double lat, double lon) {
+        String normName = simplifyPlaceName(name);
         for (LocationItem item : existing) {
-            if (Math.abs(item.lat - lat) < 0.04 && Math.abs(item.lon - lon) < 0.04) {
+            boolean near = Math.abs(item.lat - lat) < 0.25 && Math.abs(item.lon - lon) < 0.25;
+            boolean sameLabel = simplifyPlaceName(item.displayName).equals(normName)
+                    && item.subtitle.equalsIgnoreCase(subtitle);
+            if (near || sameLabel) {
                 return true;
             }
         }
         return false;
+    }
+
+    private String simplifyPlaceName(String text) {
+        return text.toLowerCase(Locale.ROOT)
+                .replace("thành phố ", "")
+                .replace("tỉnh ", "")
+                .replace("tp. ", "")
+                .replace("tp.", "")
+                .replace(" city", "")
+                .trim();
     }
 
     public void fetchWeatherReport(double lat, double lon, String displayName, ReportCallback callback) {

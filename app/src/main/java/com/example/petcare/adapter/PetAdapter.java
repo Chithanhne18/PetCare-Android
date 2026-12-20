@@ -23,14 +23,23 @@ import java.util.Locale;
  */
 public class PetAdapter extends BaseAdapter {
 
+    public interface OnStatusToggleListener {
+        void onToggleCareStatus(Pet pet);
+    }
+
     private final Context context;
     private List<Pet> petList;
     private final LayoutInflater inflater;
+    private OnStatusToggleListener statusToggleListener;
 
     public PetAdapter(Context context, List<Pet> petList) {
         this.context = context;
         this.petList = petList;
         this.inflater = LayoutInflater.from(context);
+    }
+
+    public void setOnStatusToggleListener(OnStatusToggleListener listener) {
+        this.statusToggleListener = listener;
     }
 
     public void updateData(List<Pet> newList) {
@@ -90,7 +99,7 @@ public class PetAdapter extends BaseAdapter {
                 : "Việc tiếp: " + task);
 
         if (pet.isCaredToday()) {
-            holder.tvStatus.setText("Đã chăm sóc");
+            holder.tvStatus.setText("✓ Đã chăm sóc");
             holder.tvStatus.setBackgroundResource(R.drawable.badge_green);
             holder.tvStatus.setTextColor(ContextCompat.getColor(context, R.color.success));
         } else {
@@ -98,6 +107,11 @@ public class PetAdapter extends BaseAdapter {
             holder.tvStatus.setBackgroundResource(R.drawable.badge_amber);
             holder.tvStatus.setTextColor(ContextCompat.getColor(context, R.color.accent));
         }
+        holder.tvStatus.setOnClickListener(v -> {
+            if (statusToggleListener != null) {
+                statusToggleListener.onToggleCareStatus(pet);
+            }
+        });
         return convertView;
     }
 }

@@ -148,7 +148,7 @@ public class WalkWeatherFragment extends Fragment {
             chip.setLayoutParams(lp);
             chip.setOnClickListener(v -> {
                 edtCityName.setText(label);
-                searchLocation(query);
+                searchLocation(query, true);
             });
             llCityChips.addView(chip);
         }
@@ -160,17 +160,22 @@ public class WalkWeatherFragment extends Fragment {
             Toast.makeText(requireContext(), "Vui lòng nhập tên tỉnh, thành phố hoặc quận", Toast.LENGTH_SHORT).show();
             return;
         }
-        searchLocation(query);
+        searchLocation(query, false);
     }
 
     private void searchLocation(String query) {
+        searchLocation(query, false);
+    }
+
+    private void searchLocation(String query, boolean autoPickFirst) {
         setLoading(true);
         weatherApiClient.searchLocations(query, new WeatherApiClient.LocationCallback() {
             @Override
             public void onFound(List<WeatherApiClient.LocationItem> locations) {
                 if (!isAdded()) return;
-                if (locations.size() == 1) {
+                if (locations.size() == 1 || autoPickFirst) {
                     WeatherApiClient.LocationItem loc = locations.get(0);
+                    edtCityName.setText(loc.displayName);
                     loadReport(loc.lat, loc.lon, loc.displayName);
                 } else {
                     setLoading(false);
@@ -193,7 +198,8 @@ public class WalkWeatherFragment extends Fragment {
         String[] labels = new String[locations.size()];
         for (int i = 0; i < locations.size(); i++) {
             WeatherApiClient.LocationItem loc = locations.get(i);
-            labels[i] = loc.subtitle.isEmpty() ? loc.displayName : loc.displayName + " (" + loc.subtitle + ")";
+            String base = loc.subtitle.isEmpty() ? loc.displayName : loc.displayName + " (" + loc.subtitle + ")";
+            labels[i] = base + String.format(Locale.US, " · %.2f, %.2f", loc.lat, loc.lon);
         }
         new AlertDialog.Builder(requireContext())
                 .setTitle("Chọn khu vực chính xác")
