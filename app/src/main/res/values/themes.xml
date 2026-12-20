@@ -1,0 +1,11 @@
+<resources>
+    <style name="Base.Theme.PetCareAI" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">@color/primary</item>
+        <item name="colorPrimaryDark">@color/primary_dark</item>
+        <item name="colorAccent">@color/accent</item>
+        <item name="android:windowBackground">@color/surface_bg</item>
+        <item name="android:statusBarColor">@color/primary_dark</item>
+    </style>
+
+    <style name="Theme.PetCareAI" parent="Base.Theme.PetCareAI" />
+</resources>

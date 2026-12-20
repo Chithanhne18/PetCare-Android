@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/card_white_rounded"
+    android:gravity="center_horizontal"
+    android:orientation="vertical"
+    android:padding="10dp">
+
+    <ImageView
+        android:id="@+id/imgGuideBreed"
+        android:layout_width="match_parent"
+        android:layout_height="128dp"
+        android:contentDescription="Ảnh giống thú cưng"
+        android:scaleType="centerCrop"
+        android:src="@drawable/pet_poodle" />
+
+    <TextView
+        android:id="@+id/tvGuideBreedName"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:ellipsize="end"
+        android:gravity="center"
+        android:maxLines="1"
+        android:text="Poodle"
+        android:textColor="@color/text_primary"
+        android:textSize="15sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/tvGuideSpecies"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:background="@drawable/badge_teal"
+        android:paddingHorizontal="10dp"
+        android:paddingVertical="2dp"
+        android:text="Chó cảnh"
+        android:textColor="@color/primary"
+        android:textSize="12sp" />
+</LinearLayout>

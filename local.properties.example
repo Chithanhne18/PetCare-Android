@@ -1,0 +1,5 @@
+# Cau hinh SDK va khoa API cuc bo (KHONG dua file local.properties that len GitHub)
+# Sao chep file nay thanh local.properties va dien khoa cua rieng ban:
+sdk.dir=C\:\\Users\\YOUR_USER\\AppData\\Local\\Android\\Sdk
+OPENWEATHER_API_KEY=DAN_KHOA_OPENWEATHERMAP_CUA_BAN
+GEMINI_API_KEY=DAN_KHOA_GEMINI_CUA_BAN

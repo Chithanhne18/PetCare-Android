@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">PetCare</string>
+    <string name="tab_pets">Thú cưng</string>
+    <string name="tab_schedule">Lịch chăm</string>
+    <string name="tab_guide">Cẩm nang</string>
+    <string name="tab_weather">Đi dạo</string>
+    <string name="tab_account">Tài khoản</string>
+</resources>

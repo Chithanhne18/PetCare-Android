@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+
+    <color name="primary">#FF0F766E</color>
+    <color name="primary_dark">#FF115E59</color>
+    <color name="primary_light">#FF14B8A6</color>
+    <color name="primary_soft">#FFCCFBF1</color>
+    <color name="primary_bg">#FFF0FDFA</color>
+
+    <color name="accent">#FFD97706</color>
+    <color name="accent_soft">#FFFEF3C7</color>
+
+    <color name="success">#FF15803D</color>
+    <color name="success_soft">#FFDCFCE7</color>
+
+    <color name="danger">#FFDC2626</color>
+    <color name="danger_soft">#FFFEE2E2</color>
+
+    <color name="surface_bg">#FFF8FAFC</color>
+    <color name="card_border">#FFE2E8F0</color>
+    <color name="text_primary">#FF0F172A</color>
+    <color name="text_secondary">#FF475569</color>
+    <color name="text_hint">#FF94A3B8</color>
+</resources>
