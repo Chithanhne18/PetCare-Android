@@ -7,6 +7,7 @@ import android.database.sqlite.SQLiteDatabase;
 
 import com.example.petcare.model.Pet;
 import com.example.petcare.model.PetGuide;
+import com.example.petcare.util.DateStatusHelper;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -105,6 +106,7 @@ public class PetDAO {
         SQLiteDatabase db = dbHelper.getWritableDatabase();
         ContentValues values = new ContentValues();
         values.put(PetDatabaseHelper.COL_PET_CARED, caredToday ? 1 : 0);
+        values.put(PetDatabaseHelper.COL_PET_LAST_CARED_DATE, caredToday ? DateStatusHelper.todayFormatted() : "");
         return db.update(
                 PetDatabaseHelper.TABLE_PETS,
                 values,
@@ -131,11 +133,24 @@ public class PetDAO {
     }
 
     public int countUncaredPets(int userId) {
+        String today = DateStatusHelper.todayFormatted();
+        return countQuery(
+                "SELECT COUNT(*) FROM " + PetDatabaseHelper.TABLE_PETS
+                        + " WHERE " + PetDatabaseHelper.COL_PET_USER_ID + "=? AND NOT ("
+                        + PetDatabaseHelper.COL_PET_CARED + "=1 AND "
+                        + PetDatabaseHelper.COL_PET_LAST_CARED_DATE + "=?)",
+                new String[]{String.valueOf(userId), today}
+        );
+    }
+
+    public int countCaredPets(int userId) {
+        String today = DateStatusHelper.todayFormatted();
         return countQuery(
                 "SELECT COUNT(*) FROM " + PetDatabaseHelper.TABLE_PETS
                         + " WHERE " + PetDatabaseHelper.COL_PET_USER_ID + "=? AND "
-                        + PetDatabaseHelper.COL_PET_CARED + "=0",
-                new String[]{String.valueOf(userId)}
+                        + PetDatabaseHelper.COL_PET_CARED + "=1 AND "
+                        + PetDatabaseHelper.COL_PET_LAST_CARED_DATE + "=?",
+                new String[]{String.valueOf(userId), today}
         );
     }
 
@@ -179,6 +194,14 @@ public class PetDAO {
     }
 
     private Pet readPet(Cursor cursor) {
+        int bdIdx = cursor.getColumnIndex(PetDatabaseHelper.COL_PET_BIRTH_DATE);
+        String birthDate = (bdIdx >= 0 && !cursor.isNull(bdIdx)) ? cursor.getString(bdIdx) : "";
+        int lcdIdx = cursor.getColumnIndex(PetDatabaseHelper.COL_PET_LAST_CARED_DATE);
+        String lastCaredDate = (lcdIdx >= 0 && !cursor.isNull(lcdIdx)) ? cursor.getString(lcdIdx) : "";
+        int rawCared = cursor.getInt(cursor.getColumnIndexOrThrow(PetDatabaseHelper.COL_PET_CARED));
+        // Tự động đặt lại trạng thái chưa chăm khi bước sang ngày mới (không cần cron)
+        String today = DateStatusHelper.todayFormatted();
+        int effectiveCared = (rawCared == 1 && today.equals(lastCaredDate)) ? 1 : 0;
         return new Pet(
                 cursor.getInt(cursor.getColumnIndexOrThrow(PetDatabaseHelper.COL_PET_ID)),
                 cursor.getInt(cursor.getColumnIndexOrThrow(PetDatabaseHelper.COL_PET_USER_ID)),
@@ -186,10 +209,12 @@ public class PetDAO {
                 cursor.getString(cursor.getColumnIndexOrThrow(PetDatabaseHelper.COL_PET_SPECIES)),
                 cursor.getString(cursor.getColumnIndexOrThrow(PetDatabaseHelper.COL_PET_BREED)),
                 cursor.getInt(cursor.getColumnIndexOrThrow(PetDatabaseHelper.COL_PET_AGE)),
+                birthDate,
                 cursor.getDouble(cursor.getColumnIndexOrThrow(PetDatabaseHelper.COL_PET_WEIGHT)),
                 cursor.getString(cursor.getColumnIndexOrThrow(PetDatabaseHelper.COL_PET_IMAGE)),
                 cursor.getString(cursor.getColumnIndexOrThrow(PetDatabaseHelper.COL_PET_TASK)),
-                cursor.getInt(cursor.getColumnIndexOrThrow(PetDatabaseHelper.COL_PET_CARED)),
+                effectiveCared,
+                effectiveCared == 1 ? lastCaredDate : "",
                 cursor.getString(cursor.getColumnIndexOrThrow(PetDatabaseHelper.COL_PET_NOTE))
         );
     }
@@ -201,10 +226,13 @@ public class PetDAO {
         values.put(PetDatabaseHelper.COL_PET_SPECIES, pet.getSpecies());
         values.put(PetDatabaseHelper.COL_PET_BREED, pet.getBreed());
         values.put(PetDatabaseHelper.COL_PET_AGE, pet.getAgeMonths());
+        values.put(PetDatabaseHelper.COL_PET_BIRTH_DATE, pet.getBirthDate());
         values.put(PetDatabaseHelper.COL_PET_WEIGHT, pet.getWeightKg());
         values.put(PetDatabaseHelper.COL_PET_IMAGE, pet.getImagePath());
         values.put(PetDatabaseHelper.COL_PET_TASK, pet.getNextCareTask());
         values.put(PetDatabaseHelper.COL_PET_CARED, pet.getIsCaredToday());
+        values.put(PetDatabaseHelper.COL_PET_LAST_CARED_DATE,
+                pet.isCaredToday() ? DateStatusHelper.todayFormatted() : "");
         values.put(PetDatabaseHelper.COL_PET_NOTE, pet.getNote());
         return values;
     }

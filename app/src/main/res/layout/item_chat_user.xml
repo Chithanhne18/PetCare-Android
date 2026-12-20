@@ -17,13 +17,22 @@
         android:paddingHorizontal="14dp"
         android:paddingVertical="10dp">
 
+        <ImageView
+            android:id="@+id/imgUserPhoto"
+            android:layout_width="190dp"
+            android:layout_height="150dp"
+            android:layout_marginBottom="6dp"
+            android:contentDescription="Ảnh đính kèm của bạn"
+            android:scaleType="centerCrop"
+            android:visibility="gone" />
+
         <TextView
             android:id="@+id/tvUserMsg"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:lineSpacingExtra="3dp"
             android:textColor="@color/white"
-            android:textSize="15sp" />
+            android:textSize="14.5sp" />
 
         <TextView
             android:id="@+id/tvUserTime"

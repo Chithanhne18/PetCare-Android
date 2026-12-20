@@ -11,23 +11,55 @@
         android:background="@color/primary"
         android:gravity="center_horizontal"
         android:orientation="vertical"
-        android:padding="16dp">
+        android:paddingHorizontal="16dp"
+        android:paddingVertical="14dp">
 
-        <ImageView
-            android:layout_width="72dp"
-            android:layout_height="72dp"
-            android:contentDescription="Ảnh đại diện chủ nuôi"
-            android:scaleType="fitCenter"
-            android:src="@drawable/user_avatar" />
+        <FrameLayout
+            android:id="@+id/flOwnerAvatar"
+            android:layout_width="84dp"
+            android:layout_height="84dp"
+            android:background="@drawable/avatar_circle_bg"
+            android:clickable="true"
+            android:focusable="true"
+            android:padding="3dp">
+
+            <ImageView
+                android:id="@+id/imgOwnerAvatar"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@drawable/avatar_circle_bg"
+                android:contentDescription="Ảnh đại diện chủ nuôi"
+                android:scaleType="centerCrop"
+                android:src="@drawable/user_avatar" />
+
+            <ImageView
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:layout_gravity="bottom|end"
+                android:background="@drawable/avatar_badge_bg"
+                android:contentDescription="Đổi ảnh đại diện"
+                android:padding="5dp"
+                android:src="@drawable/ic_camera"
+                android:tint="@color/primary" />
+        </FrameLayout>
+
+        <TextView
+            android:id="@+id/tvChangeAvatarHint"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Chạm ảnh để đổi ảnh đại diện"
+            android:textColor="#E6FFFFFF"
+            android:textSize="11.5sp" />
 
         <TextView
             android:id="@+id/tvAccountName"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="4dp"
             android:text="Chủ nuôi mẫu"
             android:textColor="@color/white"
-            android:textSize="22sp"
+            android:textSize="20sp"
             android:textStyle="bold" />
 
         <TextView
@@ -36,7 +68,7 @@
             android:layout_height="wrap_content"
             android:text="Chủ nuôi thú cưng · PetCare"
             android:textColor="#D9FFFFFF"
-            android:textSize="13sp" />
+            android:textSize="12.5sp" />
     </LinearLayout>
 
     <ScrollView
@@ -48,71 +80,207 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="16dp">
+            android:padding="14dp">
 
-            <!-- TableLayout thống kê nhanh (cột và hàng bắt đầu từ 0) -->
-            <TableLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:background="@drawable/card_white_rounded"
-                android:padding="12dp"
-                android:stretchColumns="0,1,2">
-
-                <TableRow android:gravity="center">
-                    <TextView
-                        android:id="@+id/tvStatPets"
-                        android:gravity="center"
-                        android:text="0"
-                        android:textColor="@color/primary"
-                        android:textSize="26sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/tvStatPending"
-                        android:gravity="center"
-                        android:text="0"
-                        android:textColor="@color/accent"
-                        android:textSize="26sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/tvStatDone"
-                        android:gravity="center"
-                        android:text="0"
-                        android:textColor="@color/success"
-                        android:textSize="26sp"
-                        android:textStyle="bold" />
-                </TableRow>
-
-                <TableRow
-                    android:layout_marginTop="2dp"
-                    android:gravity="center">
-
-                    <TextView
-                        android:gravity="center"
-                        android:text="Thú cưng"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="12sp" />
-
-                    <TextView
-                        android:gravity="center"
-                        android:text="Lịch đang chờ"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="12sp" />
-
-                    <TextView
-                        android:gravity="center"
-                        android:text="Đã xong"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="12sp" />
-                </TableRow>
-            </TableLayout>
-
-            <!-- Minh họa Internal Storage: ghi và đọc tệp ghi chú nhanh -->
+            <!-- Thống kê tách 2 hàng rõ ràng: hàng trên Thú cưng, hàng dưới 3 trạng thái Lịch hẹn (gồm Quá hạn riêng) -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
+                android:background="@drawable/card_white_rounded"
+                android:orientation="vertical"
+                android:padding="12dp">
+
+                <TableLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:stretchColumns="0,1">
+
+                    <TableRow android:gravity="center">
+                        <TextView
+                            android:id="@+id/tvStatPets"
+                            android:gravity="center"
+                            android:text="0"
+                            android:textColor="@color/primary"
+                            android:textSize="24sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tvStatCared"
+                            android:gravity="center"
+                            android:text="0"
+                            android:textColor="@color/primary_dark"
+                            android:textSize="24sp"
+                            android:textStyle="bold" />
+                    </TableRow>
+
+                    <TableRow
+                        android:layout_marginTop="2dp"
+                        android:gravity="center">
+
+                        <TextView
+                            android:gravity="center"
+                            android:text="Thú cưng"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="12sp" />
+
+                        <TextView
+                            android:gravity="center"
+                            android:text="Đã chăm hôm nay"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="12sp" />
+                    </TableRow>
+                </TableLayout>
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginVertical="10dp"
+                    android:background="@color/card_border" />
+
+                <TableLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:stretchColumns="0,1,2">
+
+                    <TableRow android:gravity="center">
+                        <TextView
+                            android:id="@+id/tvStatPending"
+                            android:gravity="center"
+                            android:text="0"
+                            android:textColor="@color/accent"
+                            android:textSize="24sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tvStatOverdue"
+                            android:gravity="center"
+                            android:text="0"
+                            android:textColor="@color/danger"
+                            android:textSize="24sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tvStatDone"
+                            android:gravity="center"
+                            android:text="0"
+                            android:textColor="@color/success"
+                            android:textSize="24sp"
+                            android:textStyle="bold" />
+                    </TableRow>
+
+                    <TableRow
+                        android:layout_marginTop="2dp"
+                        android:gravity="center">
+
+                        <TextView
+                            android:gravity="center"
+                            android:text="Lịch đang chờ"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="11.5sp" />
+
+                        <TextView
+                            android:gravity="center"
+                            android:text="Lịch quá hạn"
+                            android:textColor="@color/danger"
+                            android:textSize="11.5sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:gravity="center"
+                            android:text="Lịch đã xong"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="11.5sp" />
+                    </TableRow>
+                </TableLayout>
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:gravity="center"
+                    android:text="Hàng trên: hồ sơ thú cưng · Hàng dưới: trạng thái lịch hẹn"
+                    android:textColor="@color/text_hint"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <!-- Thông tin tài khoản liên kết (email, số điện thoại) có thể chỉnh sửa trực tiếp -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/card_white_rounded"
+                android:orientation="vertical"
+                android:padding="14dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Thông tin tài khoản liên kết"
+                        android:textColor="@color/primary"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/btnEditProfile"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/badge_teal"
+                        android:paddingHorizontal="10dp"
+                        android:paddingVertical="4dp"
+                        android:text="Cập nhật"
+                        android:textColor="@color/primary_dark"
+                        android:textSize="11.5sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/tvAccountEmail"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="Email: Chưa cập nhật"
+                    android:textColor="@color/text_primary"
+                    android:textSize="13sp" />
+
+                <TextView
+                    android:id="@+id/tvAccountPhone"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="3dp"
+                    android:text="Số điện thoại: Chưa cập nhật"
+                    android:textColor="@color/text_primary"
+                    android:textSize="13sp" />
+
+                <Button
+                    android:id="@+id/btnChangePassword"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:layout_gravity="end"
+                    android:layout_marginTop="10dp"
+                    android:backgroundTint="@color/primary_soft"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:minWidth="0dp"
+                    android:paddingHorizontal="12dp"
+                    android:text="Đổi mật khẩu"
+                    android:textAllCaps="false"
+                    android:textColor="@color/primary_dark"
+                    android:textSize="12.5sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <!-- Ghi chú nhanh trên Internal Storage -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
                 android:background="@drawable/card_white_rounded"
                 android:orientation="vertical"
                 android:padding="14dp">
@@ -137,7 +305,7 @@
                     android:minLines="2"
                     android:padding="10dp"
                     android:textColor="@color/text_primary"
-                    android:textSize="14sp" />
+                    android:textSize="13.5sp" />
 
                 <Button
                     android:id="@+id/btnSaveMemo"
@@ -146,6 +314,8 @@
                     android:layout_gravity="end"
                     android:layout_marginTop="8dp"
                     android:backgroundTint="@color/primary_soft"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
                     android:text="Lưu ghi chú"
                     android:textAllCaps="false"
                     android:textColor="@color/primary_dark"
@@ -156,7 +326,7 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
+                android:layout_marginTop="12dp"
                 android:background="@drawable/card_white_rounded"
                 android:orientation="vertical"
                 android:padding="14dp">
@@ -199,41 +369,60 @@
                 android:id="@+id/btnOpenAiFromAccount"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
+                android:layout_marginTop="10dp"
+                android:layout_marginBottom="10dp"
                 android:backgroundTint="@color/accent"
-                android:padding="11dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:paddingVertical="11dp"
                 android:text="Hỏi trợ lý AI chăm sóc chó &amp; mèo"
                 android:textAllCaps="false"
                 android:textColor="@color/white"
-                android:textSize="15sp"
-                android:textStyle="bold" />
-
-            <Button
-                android:id="@+id/logout_btn"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:backgroundTint="@color/primary"
-                android:padding="11dp"
-                android:text="Đăng xuất"
-                android:textAllCaps="false"
-                android:textColor="@color/white"
-                android:textSize="15sp"
-                android:textStyle="bold" />
-
-            <Button
-                android:id="@+id/logout_exit"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:layout_marginBottom="16dp"
-                android:backgroundTint="@color/danger"
-                android:padding="11dp"
-                android:text="Thoát ứng dụng"
-                android:textAllCaps="false"
-                android:textColor="@color/white"
-                android:textSize="15sp"
+                android:textSize="14.5sp"
                 android:textStyle="bold" />
         </LinearLayout>
     </ScrollView>
+
+    <!-- Thanh cố định dưới đáy giúp luôn nhìn thấy ngay nút Đăng xuất và Thoát mà không cần cuộn -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/white"
+        android:elevation="6dp"
+        android:orientation="horizontal"
+        android:paddingHorizontal="14dp"
+        android:paddingVertical="8dp">
+
+        <Button
+            android:id="@+id/logout_btn"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="6dp"
+            android:layout_weight="1"
+            android:backgroundTint="@color/primary"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:paddingVertical="10dp"
+            android:text="Đăng xuất"
+            android:textAllCaps="false"
+            android:textColor="@color/white"
+            android:textSize="14.5sp"
+            android:textStyle="bold" />
+
+        <Button
+            android:id="@+id/logout_exit"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:layout_weight="1"
+            android:backgroundTint="@color/danger"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:paddingVertical="10dp"
+            android:text="Thoát ứng dụng"
+            android:textAllCaps="false"
+            android:textColor="@color/white"
+            android:textSize="14.5sp"
+            android:textStyle="bold" />
+    </LinearLayout>
 </LinearLayout>

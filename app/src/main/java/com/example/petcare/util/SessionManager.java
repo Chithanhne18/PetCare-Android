@@ -12,6 +12,8 @@ public class SessionManager {
     public static final String KEY_USER_ID = "user_id";
     public static final String KEY_USERNAME = "username";
     public static final String KEY_FULL_NAME = "full_name";
+    public static final String KEY_EMAIL = "email";
+    public static final String KEY_PHONE = "phone";
     public static final String KEY_DEFAULT_CITY = "default_city";
     public static final String KEY_DEFAULT_LAT = "default_lat";
     public static final String KEY_DEFAULT_LON = "default_lon";
@@ -23,12 +25,23 @@ public class SessionManager {
                 .getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
     }
 
-    public void saveLoginSession(int userId, String username, String fullName, boolean remember) {
+    public void saveLoginSession(int userId, String username, String fullName,
+                                 String email, String phone, boolean remember) {
         SharedPreferences.Editor editor = sharedPreferences.edit();
         editor.putString(KEY_LOGIN, remember ? "true" : "false");
         editor.putInt(KEY_USER_ID, userId);
         editor.putString(KEY_USERNAME, username);
         editor.putString(KEY_FULL_NAME, fullName);
+        editor.putString(KEY_EMAIL, email == null ? "" : email);
+        editor.putString(KEY_PHONE, phone == null ? "" : phone);
+        editor.apply();
+    }
+
+    public void updateProfileCache(String fullName, String email, String phone) {
+        SharedPreferences.Editor editor = sharedPreferences.edit();
+        editor.putString(KEY_FULL_NAME, fullName);
+        editor.putString(KEY_EMAIL, email == null ? "" : email);
+        editor.putString(KEY_PHONE, phone == null ? "" : phone);
         editor.apply();
     }
 
@@ -48,6 +61,16 @@ public class SessionManager {
     public String getFullName() {
         String full = sharedPreferences.getString(KEY_FULL_NAME, "");
         return (full == null || full.trim().isEmpty()) ? getUsername() : full;
+    }
+
+    public String getEmail() {
+        String e = sharedPreferences.getString(KEY_EMAIL, "");
+        return e == null ? "" : e;
+    }
+
+    public String getPhone() {
+        String p = sharedPreferences.getString(KEY_PHONE, "");
+        return p == null ? "" : p;
     }
 
     public void saveDefaultLocation(String displayName, double lat, double lon) {
@@ -89,6 +112,8 @@ public class SessionManager {
         editor.remove(KEY_USER_ID);
         editor.remove(KEY_USERNAME);
         editor.remove(KEY_FULL_NAME);
+        editor.remove(KEY_EMAIL);
+        editor.remove(KEY_PHONE);
         editor.commit();
     }
 }

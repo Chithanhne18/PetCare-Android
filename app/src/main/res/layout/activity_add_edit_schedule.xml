@@ -43,9 +43,48 @@
             android:tint="@color/white" />
     </LinearLayout>
 
+    <!-- Băng-rôn nổi bật khi người dùng mở đúng lịch đang đổ chuông báo thức -->
+    <LinearLayout
+        android:id="@+id/llRingingBanner"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/danger_soft"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="14dp"
+        android:paddingVertical="10dp"
+        android:visibility="gone">
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Lịch này đang đổ chuông báo thức!"
+            android:textColor="@color/danger"
+            android:textSize="13.5sp"
+            android:textStyle="bold" />
+
+        <Button
+            android:id="@+id/btnStopRingingBanner"
+            android:layout_width="wrap_content"
+            android:layout_height="34dp"
+            android:layout_marginStart="8dp"
+            android:backgroundTint="@color/danger"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minWidth="0dp"
+            android:paddingHorizontal="12dp"
+            android:text="Tắt chuông"
+            android:textAllCaps="false"
+            android:textColor="@color/white"
+            android:textSize="12.5sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
     <ScrollView
         android:layout_width="match_parent"
-        android:layout_height="match_parent">
+        android:layout_height="match_parent"
+        android:background="@color/surface_bg">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -151,6 +190,24 @@
                     android:textStyle="bold" />
             </LinearLayout>
 
+            <!-- Chu kỳ lặp lại cho lịch chăm sóc định kỳ -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:text="Lặp lại định kỳ"
+                android:textColor="@color/text_primary"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <Spinner
+                android:id="@+id/spnSchRepeat"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="6dp"
+                android:background="@drawable/input_bordered"
+                android:paddingHorizontal="8dp" />
+
             <!-- ToggleButton minh họa đúng nhóm CompoundButton thầy dạy -->
             <LinearLayout
                 android:layout_width="match_parent"
@@ -183,6 +240,7 @@
             </LinearLayout>
 
             <LinearLayout
+                android:id="@+id/layoutDoneRow"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
@@ -204,9 +262,22 @@
                     android:id="@+id/swSchDoneForm"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:thumbTint="@color/primary"
-                    android:trackTint="@color/primary_soft" />
+                    android:thumbTint="@color/switch_thumb"
+                    android:trackTint="@color/switch_track" />
             </LinearLayout>
+
+            <TextView
+                android:id="@+id/tvOverdueHint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:background="@drawable/badge_red"
+                android:paddingHorizontal="10dp"
+                android:paddingVertical="8dp"
+                android:text="Lịch này đã quá hạn nên không thể đánh dấu hoàn thành trực tiếp. Hãy chọn ngày giờ mới từ hôm nay trở về sau để dời lịch, hoặc xóa lịch hẹn."
+                android:textColor="@color/danger"
+                android:textSize="12.5sp"
+                android:visibility="gone" />
 
             <TextView
                 android:layout_width="wrap_content"

@@ -44,7 +44,7 @@ public class CareScheduleDAO {
             );
             while (cursor.moveToNext()) {
                 CareSchedule item = readSchedule(cursor);
-                int status = DateStatusHelper.getStatusCode(item.getDueDate(), item.isDone());
+                int status = DateStatusHelper.getStatusCode(item.getDueDate(), item.getDueTime(), item.isDone());
                 if (filterMode == FILTER_ALL
                         || (filterMode == FILTER_TODAY && status == DateStatusHelper.STATUS_TODAY)
                         || (filterMode == FILTER_OVERDUE && status == DateStatusHelper.STATUS_OVERDUE)
@@ -60,15 +60,95 @@ public class CareScheduleDAO {
 
         // Sắp xếp ưu tiên: Quá hạn -> Hôm nay -> Sắp tới -> Đã xong
         Collections.sort(all, Comparator
-                .comparingInt((CareSchedule s) -> DateStatusHelper.getSortPriority(s.getDueDate(), s.isDone()))
+                .comparingInt((CareSchedule s) -> DateStatusHelper.getSortPriority(s.getDueDate(), s.getDueTime(), s.isDone()))
                 .thenComparing(s -> s.isImportant() ? 0 : 1)
                 .thenComparingLong(s -> DateStatusHelper.parseDateMillis(s.getDueDate())));
         return all;
     }
 
+    public List<CareSchedule> getAllOpenSchedulesAllUsers() {
+        List<CareSchedule> list = new ArrayList<>();
+        SQLiteDatabase db = dbHelper.getReadableDatabase();
+        Cursor cursor = null;
+        try {
+            cursor = db.rawQuery(
+                    "SELECT * FROM " + PetDatabaseHelper.TABLE_SCHEDULES
+                            + " WHERE " + PetDatabaseHelper.COL_SCH_DONE + "=0",
+                    null
+            );
+            while (cursor.moveToNext()) {
+                list.add(readSchedule(cursor));
+            }
+        } finally {
+            if (cursor != null) {
+                cursor.close();
+            }
+        }
+        return list;
+    }
+
+    public CareSchedule getScheduleById(int id) {
+        if (id <= 0) return null;
+        SQLiteDatabase db = dbHelper.getReadableDatabase();
+        Cursor cursor = null;
+        try {
+            cursor = db.rawQuery(
+                    "SELECT * FROM " + PetDatabaseHelper.TABLE_SCHEDULES
+                            + " WHERE " + PetDatabaseHelper.COL_SCH_ID + "=? LIMIT 1",
+                    new String[]{String.valueOf(id)}
+            );
+            return cursor.moveToFirst() ? readSchedule(cursor) : null;
+        } finally {
+            if (cursor != null) {
+                cursor.close();
+            }
+        }
+    }
+
+    public CareSchedule findOpenAutoScheduleForPet(int petId, String title) {
+        if (title == null || title.trim().isEmpty()) return null;
+        SQLiteDatabase db = dbHelper.getReadableDatabase();
+        Cursor cursor = null;
+        try {
+            cursor = db.rawQuery(
+                    "SELECT * FROM " + PetDatabaseHelper.TABLE_SCHEDULES
+                            + " WHERE " + PetDatabaseHelper.COL_SCH_PET_ID + "=?"
+                            + " AND " + PetDatabaseHelper.COL_SCH_DONE + "=0"
+                            + " AND " + PetDatabaseHelper.COL_SCH_NOTE + "='Tự tạo từ hồ sơ thú cưng'"
+                            + " AND LOWER(TRIM(" + PetDatabaseHelper.COL_SCH_TITLE + "))=LOWER(TRIM(?)) LIMIT 1",
+                    new String[]{String.valueOf(petId), title}
+            );
+            return cursor.moveToFirst() ? readSchedule(cursor) : null;
+        } finally {
+            if (cursor != null) {
+                cursor.close();
+            }
+        }
+    }
+
     public long insertSchedule(CareSchedule schedule) {
         SQLiteDatabase db = dbHelper.getWritableDatabase();
         return db.insert(PetDatabaseHelper.TABLE_SCHEDULES, null, toContentValues(schedule));
+    }
+
+    public boolean hasOpenScheduleForPetAndTitle(int petId, String title) {
+        if (title == null || title.trim().isEmpty()) return false;
+        SQLiteDatabase db = dbHelper.getReadableDatabase();
+        Cursor cursor = null;
+        try {
+            cursor = db.rawQuery(
+                    "SELECT 1 FROM " + PetDatabaseHelper.TABLE_SCHEDULES
+                            + " WHERE " + PetDatabaseHelper.COL_SCH_PET_ID + "=?"
+                            + " AND " + PetDatabaseHelper.COL_SCH_DONE + "=0"
+                            + " AND LOWER(TRIM(" + PetDatabaseHelper.COL_SCH_TITLE + "))=LOWER(TRIM(?)) LIMIT 1",
+                    new String[]{String.valueOf(petId), title}
+            );
+            return cursor.moveToFirst();
+        } finally {
+            if (cursor != null) {
+                cursor.close();
+            }
+        }
     }
 
     public int updateSchedule(CareSchedule schedule) {
@@ -102,45 +182,51 @@ public class CareScheduleDAO {
         );
     }
 
-    public int countPendingSchedules(int userId) {
+    /**
+     * Trả về mảng thống kê 3 trạng thái lịch hẹn tách biệt trong 1 lần truy vấn:
+     * [0] = Đang chờ (Hôm nay + Sắp tới, chưa quá hạn),
+     * [1] = Quá hạn (chưa xong và đã qua ngày hẹn),
+     * [2] = Đã xong.
+     */
+    public int[] getScheduleCounts(int userId) {
+        int pending = 0;
+        int overdue = 0;
+        int done = 0;
         SQLiteDatabase db = dbHelper.getReadableDatabase();
         Cursor cursor = null;
         try {
             cursor = db.rawQuery(
-                    "SELECT COUNT(*) FROM " + PetDatabaseHelper.TABLE_SCHEDULES + " s"
+                    "SELECT s." + PetDatabaseHelper.COL_SCH_DATE + ", s." + PetDatabaseHelper.COL_SCH_TIME + ", s." + PetDatabaseHelper.COL_SCH_DONE
+                            + " FROM " + PetDatabaseHelper.TABLE_SCHEDULES + " s"
                             + " INNER JOIN " + PetDatabaseHelper.TABLE_PETS + " p"
                             + " ON s." + PetDatabaseHelper.COL_SCH_PET_ID + " = p." + PetDatabaseHelper.COL_PET_ID
-                            + " WHERE p." + PetDatabaseHelper.COL_PET_USER_ID + "=? AND s." + PetDatabaseHelper.COL_SCH_DONE + "=0",
+                            + " WHERE p." + PetDatabaseHelper.COL_PET_USER_ID + "=?",
                     new String[]{String.valueOf(userId)}
             );
-            return cursor.moveToFirst() ? cursor.getInt(0) : 0;
+            while (cursor.moveToNext()) {
+                String dueDate = cursor.getString(0);
+                String dueTime = cursor.getString(1);
+                boolean isDone = cursor.getInt(2) == 1;
+                int status = DateStatusHelper.getStatusCode(dueDate, dueTime, isDone);
+                if (status == DateStatusHelper.STATUS_DONE) {
+                    done++;
+                } else if (status == DateStatusHelper.STATUS_OVERDUE) {
+                    overdue++;
+                } else {
+                    pending++;
+                }
+            }
         } finally {
             if (cursor != null) {
                 cursor.close();
             }
         }
-    }
-
-    public int countDoneSchedules(int userId) {
-        SQLiteDatabase db = dbHelper.getReadableDatabase();
-        Cursor cursor = null;
-        try {
-            cursor = db.rawQuery(
-                    "SELECT COUNT(*) FROM " + PetDatabaseHelper.TABLE_SCHEDULES + " s"
-                            + " INNER JOIN " + PetDatabaseHelper.TABLE_PETS + " p"
-                            + " ON s." + PetDatabaseHelper.COL_SCH_PET_ID + " = p." + PetDatabaseHelper.COL_PET_ID
-                            + " WHERE p." + PetDatabaseHelper.COL_PET_USER_ID + "=? AND s." + PetDatabaseHelper.COL_SCH_DONE + "=1",
-                    new String[]{String.valueOf(userId)}
-            );
-            return cursor.moveToFirst() ? cursor.getInt(0) : 0;
-        } finally {
-            if (cursor != null) {
-                cursor.close();
-            }
-        }
+        return new int[]{pending, overdue, done};
     }
 
     private CareSchedule readSchedule(Cursor cursor) {
+        int repIdx = cursor.getColumnIndex(PetDatabaseHelper.COL_SCH_REPEAT_DAYS);
+        int repeatDays = (repIdx >= 0 && !cursor.isNull(repIdx)) ? cursor.getInt(repIdx) : 0;
         return new CareSchedule(
                 cursor.getInt(cursor.getColumnIndexOrThrow(PetDatabaseHelper.COL_SCH_ID)),
                 cursor.getInt(cursor.getColumnIndexOrThrow(PetDatabaseHelper.COL_SCH_PET_ID)),
@@ -151,6 +237,7 @@ public class CareScheduleDAO {
                 cursor.getString(cursor.getColumnIndexOrThrow(PetDatabaseHelper.COL_SCH_TIME)),
                 cursor.getInt(cursor.getColumnIndexOrThrow(PetDatabaseHelper.COL_SCH_IMPORTANT)),
                 cursor.getInt(cursor.getColumnIndexOrThrow(PetDatabaseHelper.COL_SCH_DONE)),
+                repeatDays,
                 cursor.getString(cursor.getColumnIndexOrThrow(PetDatabaseHelper.COL_SCH_NOTE))
         );
     }
@@ -165,6 +252,7 @@ public class CareScheduleDAO {
         values.put(PetDatabaseHelper.COL_SCH_TIME, schedule.getDueTime());
         values.put(PetDatabaseHelper.COL_SCH_IMPORTANT, schedule.getIsImportant());
         values.put(PetDatabaseHelper.COL_SCH_DONE, schedule.getIsDone());
+        values.put(PetDatabaseHelper.COL_SCH_REPEAT_DAYS, schedule.getRepeatDays());
         values.put(PetDatabaseHelper.COL_SCH_NOTE, schedule.getNote());
         return values;
     }

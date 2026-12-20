@@ -3,12 +3,16 @@ package com.example.petcare.util;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Matrix;
+import android.media.ExifInterface;
 import android.net.Uri;
+import android.util.Base64;
 import android.widget.ImageView;
 
 import com.example.petcare.R;
 
 import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -73,9 +77,79 @@ public class ImageUtils {
             Bitmap bmp = BitmapFactory.decodeStream(decodeStream, null, decodeOpts);
             decodeStream.close();
             if (bmp == null) return null;
-            return scaleDown(bmp, maxDimension);
+            Bitmap rotated = fixOrientation(context, uri, bmp);
+            return scaleDown(rotated, maxDimension);
         } catch (Exception e) {
             return null;
+        }
+    }
+
+    private static Bitmap fixOrientation(Context context, Uri uri, Bitmap bitmap) {
+        try (InputStream exifStream = context.getContentResolver().openInputStream(uri)) {
+            if (exifStream == null) return bitmap;
+            ExifInterface exif = new ExifInterface(exifStream);
+            int orientation = exif.getAttributeInt(
+                    ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL);
+            Matrix matrix = new Matrix();
+            if (orientation == ExifInterface.ORIENTATION_ROTATE_90) matrix.postRotate(90);
+            else if (orientation == ExifInterface.ORIENTATION_ROTATE_180) matrix.postRotate(180);
+            else if (orientation == ExifInterface.ORIENTATION_ROTATE_270) matrix.postRotate(270);
+            else return bitmap;
+            return Bitmap.createBitmap(bitmap, 0, 0, bitmap.getWidth(), bitmap.getHeight(), matrix, true);
+        } catch (Exception e) {
+            return bitmap;
+        }
+    }
+
+    public static String bitmapToBase64Jpeg(Bitmap bitmap, int maxDimension, int quality) {
+        if (bitmap == null) return "";
+        Bitmap scaled = scaleDown(bitmap, maxDimension);
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        scaled.compress(Bitmap.CompressFormat.JPEG, quality, out);
+        return Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
+    }
+
+    public static void bindOwnerAvatar(Context context, ImageView imageView, String avatarPath) {
+        if (avatarPath != null && avatarPath.startsWith("/")) {
+            File file = new File(avatarPath);
+            if (file.exists()) {
+                Bitmap bmp = BitmapFactory.decodeFile(file.getAbsolutePath());
+                if (bmp != null) {
+                    imageView.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                    imageView.setImageBitmap(bmp);
+                    return;
+                }
+            }
+        }
+        imageView.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        imageView.setImageResource(R.drawable.user_avatar);
+    }
+
+    public static String saveOwnerAvatarToInternal(Context context, int userId, Bitmap bitmap) {
+        try {
+            File dir = new File(context.getFilesDir(), "owner_avatars");
+            if (!dir.exists()) {
+                dir.mkdirs();
+            }
+            File outFile = new File(dir, "owner_" + Math.max(1, userId) + ".jpg");
+            try (FileOutputStream fos = new FileOutputStream(outFile)) {
+                scaleDown(bitmap, 512).compress(Bitmap.CompressFormat.JPEG, 88, fos);
+                fos.flush();
+            }
+            return outFile.getAbsolutePath();
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    public static void deleteOwnerAvatarFile(Context context, int userId) {
+        try {
+            File outFile = new File(new File(context.getFilesDir(), "owner_avatars"),
+                    "owner_" + Math.max(1, userId) + ".jpg");
+            if (outFile.exists()) {
+                outFile.delete();
+            }
+        } catch (Exception ignored) {
         }
     }
 

@@ -3,12 +3,18 @@ package com.example.petcare.fragment;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.ArrayAdapter;
+import android.widget.AutoCompleteTextView;
 import android.widget.Button;
-import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
@@ -26,40 +32,48 @@ import com.example.petcare.network.WeatherApiClient;
 import com.example.petcare.util.SessionManager;
 import com.squareup.picasso.Picasso;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
 /**
- * Tab 4: Tìm kiếm mọi tỉnh/thành/quận qua Geocoding API, xem thời tiết hiện tại
- * và dự báo 24 giờ tới để đề xuất khung giờ đi dạo cụ thể cho chó mèo.
+ * Tab 4: Tìm kiếm thông minh gợi ý tự động như Google Maps (đường/phường/quận/tỉnh),
+ * đánh giá trực tiếp THỜI ĐIỂM HIỆN TẠI và dự báo khung giờ đi dạo 24 giờ tới.
  */
 public class WalkWeatherFragment extends Fragment {
 
     private static final String[][] QUICK_CITIES = {
-            {"TP.HCM", "Ho Chi Minh City"},
-            {"Hà Nội", "Hanoi"},
-            {"Đà Nẵng", "Da Nang"},
-            {"Cần Thơ", "Can Tho"},
-            {"Đà Lạt", "Da Lat"},
+            {"TP.HCM", "Thành phố Hồ Chí Minh"},
+            {"Hà Nội", "Hà Nội"},
+            {"Đà Nẵng", "Đà Nẵng"},
+            {"Cần Thơ", "Cần Thơ"},
+            {"Đà Lạt", "Đà Lạt"},
             {"Nha Trang", "Nha Trang"},
-            {"Huế", "Hue"},
-            {"Hải Phòng", "Hai Phong"},
-            {"Biên Hòa", "Bien Hoa"},
-            {"Vũng Tàu", "Vung Tau"}
+            {"Huế", "Huế"},
+            {"Hải Phòng", "Hải Phòng"},
+            {"Biên Hòa", "Biên Hòa"},
+            {"Vũng Tàu", "Vũng Tàu"}
     };
 
-    private EditText edtCityName;
+    private AutoCompleteTextView edtCityName;
     private Button btnFetchWeather, btnFindVetMap;
     private ProgressBar progressWeather;
     private LinearLayout llCityChips, llForecastList;
     private TextView tvWeatherCity, tvWeatherTemp, tvWeatherDesc;
     private TextView tvWeatherFeels, tvWeatherHumidity, tvWeatherWind;
+    private TextView tvNowBadge, tvNowReason;
     private TextView tvWalkBadge, tvBestWindow, tvBackupWindow, tvAvoidWindow, tvWalkAdvice;
     private ImageView imgWeatherIcon;
 
     private WeatherApiClient weatherApiClient;
     private SessionManager sessionManager;
     private String currentLocationLabel = "Thành phố Hồ Chí Minh";
+
+    private final Handler searchHandler = new Handler(Looper.getMainLooper());
+    private Runnable pendingSuggestRunnable;
+    private List<WeatherApiClient.LocationItem> lastSuggestions = new ArrayList<>();
+    private ArrayAdapter<String> suggestAdapter;
+    private boolean suppressSuggest = false;
 
     @Nullable
     @Override
@@ -79,6 +93,8 @@ public class WalkWeatherFragment extends Fragment {
         tvWeatherFeels = view.findViewById(R.id.tvWeatherFeels);
         tvWeatherHumidity = view.findViewById(R.id.tvWeatherHumidity);
         tvWeatherWind = view.findViewById(R.id.tvWeatherWind);
+        tvNowBadge = view.findViewById(R.id.tvNowBadge);
+        tvNowReason = view.findViewById(R.id.tvNowReason);
         tvWalkBadge = view.findViewById(R.id.tvWalkBadge);
         tvBestWindow = view.findViewById(R.id.tvBestWindow);
         tvBackupWindow = view.findViewById(R.id.tvBackupWindow);
@@ -89,10 +105,11 @@ public class WalkWeatherFragment extends Fragment {
         weatherApiClient = new WeatherApiClient(requireContext());
         sessionManager = new SessionManager(requireContext());
 
+        setupAutocomplete();
         setupQuickCityChips();
 
         currentLocationLabel = sessionManager.getDefaultCity();
-        edtCityName.setText(currentLocationLabel);
+        setSearchTextSilently(currentLocationLabel);
         tvWeatherCity.setText(currentLocationLabel);
 
         btnFetchWeather.setOnClickListener(v -> triggerSearch());
@@ -120,11 +137,76 @@ public class WalkWeatherFragment extends Fragment {
             if (sessionManager.hasSavedCoordinates()) {
                 loadReport(sessionManager.getDefaultLat(), sessionManager.getDefaultLon(), currentLocationLabel);
             } else {
-                searchLocation(currentLocationLabel);
+                searchLocation(currentLocationLabel, true);
             }
         }
 
         return view;
+    }
+
+    private void setupAutocomplete() {
+        suggestAdapter = new ArrayAdapter<>(requireContext(),
+                android.R.layout.simple_dropdown_item_1line, new ArrayList<>());
+        edtCityName.setAdapter(suggestAdapter);
+
+        edtCityName.setOnItemClickListener((parent, itemView, position, id) -> {
+            if (position >= 0 && position < lastSuggestions.size()) {
+                WeatherApiClient.LocationItem chosen = lastSuggestions.get(position);
+                setSearchTextSilently(chosen.displayName);
+                edtCityName.dismissDropDown();
+                hideKeyboard();
+                loadReport(chosen.lat, chosen.lon, chosen.displayName);
+            }
+        });
+
+        edtCityName.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void afterTextChanged(Editable s) {}
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+                if (suppressSuggest) return;
+                if (pendingSuggestRunnable != null) {
+                    searchHandler.removeCallbacks(pendingSuggestRunnable);
+                }
+                String query = s.toString().trim();
+                if (query.length() < 2) {
+                    lastSuggestions.clear();
+                    suggestAdapter.clear();
+                    return;
+                }
+                pendingSuggestRunnable = () -> weatherApiClient.suggestLocations(query,
+                        new WeatherApiClient.LocationCallback() {
+                            @Override
+                            public void onFound(List<WeatherApiClient.LocationItem> locations) {
+                                if (!isAdded() || suppressSuggest) return;
+                                lastSuggestions = locations;
+                                List<String> labels = new ArrayList<>();
+                                for (WeatherApiClient.LocationItem loc : locations) {
+                                    labels.add(loc.fullLabel());
+                                }
+                                suggestAdapter = new ArrayAdapter<>(requireContext(),
+                                        android.R.layout.simple_dropdown_item_1line, labels);
+                                edtCityName.setAdapter(suggestAdapter);
+                                if (!labels.isEmpty() && edtCityName.hasFocus()) {
+                                    edtCityName.showDropDown();
+                                }
+                            }
+
+                            @Override
+                            public void onError(String message, boolean missingApiKey) {
+                                // Bỏ qua lỗi gợi ý tạm khi đang gõ
+                            }
+                        });
+                searchHandler.postDelayed(pendingSuggestRunnable, 550);
+            }
+        });
+    }
+
+    private void setSearchTextSilently(String text) {
+        suppressSuggest = true;
+        edtCityName.setText(text);
+        edtCityName.setSelection(text.length());
+        suppressSuggest = false;
     }
 
     private void setupQuickCityChips() {
@@ -147,7 +229,9 @@ public class WalkWeatherFragment extends Fragment {
             if (i > 0) lp.setMarginStart((int) (8 * density));
             chip.setLayoutParams(lp);
             chip.setOnClickListener(v -> {
-                edtCityName.setText(label);
+                hideKeyboard();
+                edtCityName.dismissDropDown();
+                setSearchTextSilently(label);
                 searchLocation(query, true);
             });
             llCityChips.addView(chip);
@@ -157,13 +241,11 @@ public class WalkWeatherFragment extends Fragment {
     private void triggerSearch() {
         String query = edtCityName.getText().toString().trim();
         if (query.isEmpty()) {
-            Toast.makeText(requireContext(), "Vui lòng nhập tên tỉnh, thành phố hoặc quận", Toast.LENGTH_SHORT).show();
+            Toast.makeText(requireContext(), "Vui lòng nhập tên đường, phường, quận hoặc tỉnh", Toast.LENGTH_SHORT).show();
             return;
         }
-        searchLocation(query, false);
-    }
-
-    private void searchLocation(String query) {
+        hideKeyboard();
+        edtCityName.dismissDropDown();
         searchLocation(query, false);
     }
 
@@ -175,7 +257,7 @@ public class WalkWeatherFragment extends Fragment {
                 if (!isAdded()) return;
                 if (locations.size() == 1 || autoPickFirst) {
                     WeatherApiClient.LocationItem loc = locations.get(0);
-                    edtCityName.setText(loc.displayName);
+                    setSearchTextSilently(loc.displayName);
                     loadReport(loc.lat, loc.lon, loc.displayName);
                 } else {
                     setLoading(false);
@@ -198,14 +280,13 @@ public class WalkWeatherFragment extends Fragment {
         String[] labels = new String[locations.size()];
         for (int i = 0; i < locations.size(); i++) {
             WeatherApiClient.LocationItem loc = locations.get(i);
-            String base = loc.subtitle.isEmpty() ? loc.displayName : loc.displayName + " (" + loc.subtitle + ")";
-            labels[i] = base + String.format(Locale.US, " · %.2f, %.2f", loc.lat, loc.lon);
+            labels[i] = loc.fullLabel() + String.format(Locale.US, " · %.2f, %.2f", loc.lat, loc.lon);
         }
         new AlertDialog.Builder(requireContext())
                 .setTitle("Chọn khu vực chính xác")
                 .setItems(labels, (dialog, which) -> {
                     WeatherApiClient.LocationItem chosen = locations.get(which);
-                    edtCityName.setText(chosen.displayName);
+                    setSearchTextSilently(chosen.displayName);
                     loadReport(chosen.lat, chosen.lon, chosen.displayName);
                 })
                 .setNegativeButton("Đóng", null)
@@ -235,18 +316,12 @@ public class WalkWeatherFragment extends Fragment {
                         .error(R.drawable.weather_placeholder)
                         .into(imgWeatherIcon);
 
-                tvWalkBadge.setText(report.walkBadgeText);
-                if ("TOT".equals(report.walkLevel)) {
-                    tvWalkBadge.setBackgroundResource(R.drawable.badge_green);
-                    tvWalkBadge.setTextColor(ContextCompat.getColor(requireContext(), R.color.success));
-                } else if ("KHONG_NEN".equals(report.walkLevel)) {
-                    tvWalkBadge.setBackgroundResource(R.drawable.badge_red);
-                    tvWalkBadge.setTextColor(ContextCompat.getColor(requireContext(), R.color.danger));
-                } else {
-                    tvWalkBadge.setBackgroundResource(R.drawable.badge_amber);
-                    tvWalkBadge.setTextColor(ContextCompat.getColor(requireContext(), R.color.accent));
-                }
+                // Cập nhật đánh giá THỜI ĐIỂM HIỆN TẠI
+                applyStatusBadge(tvNowBadge, report.nowLevel, report.nowBadgeText);
+                tvNowReason.setText(report.nowReasonText);
 
+                // Cập nhật khung giờ dự báo 24H
+                applyStatusBadge(tvWalkBadge, report.walkLevel, report.walkBadgeText);
                 tvBestWindow.setText(report.bestWindowTitle);
                 tvBackupWindow.setText("Lựa chọn phụ: " + report.backupWindowText);
                 tvAvoidWindow.setText("Khung giờ nên tránh: " + report.avoidWindowText);
@@ -263,6 +338,20 @@ public class WalkWeatherFragment extends Fragment {
                 Toast.makeText(requireContext(), message, Toast.LENGTH_LONG).show();
             }
         });
+    }
+
+    private void applyStatusBadge(TextView badge, String level, String text) {
+        badge.setText(text);
+        if ("TOT".equals(level)) {
+            badge.setBackgroundResource(R.drawable.badge_green);
+            badge.setTextColor(ContextCompat.getColor(requireContext(), R.color.success));
+        } else if ("KHONG_NEN".equals(level)) {
+            badge.setBackgroundResource(R.drawable.badge_red);
+            badge.setTextColor(ContextCompat.getColor(requireContext(), R.color.danger));
+        } else {
+            badge.setBackgroundResource(R.drawable.badge_amber);
+            badge.setTextColor(ContextCompat.getColor(requireContext(), R.color.accent));
+        }
     }
 
     private void renderForecastList(List<WeatherApiClient.ForecastSlot> slots) {
@@ -291,17 +380,11 @@ public class WalkWeatherFragment extends Fragment {
             }
 
             if ("TOT".equals(slot.level)) {
-                tvStatus.setText("Rất tốt");
-                tvStatus.setBackgroundResource(R.drawable.badge_green);
-                tvStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.success));
+                applyStatusBadge(tvStatus, "TOT", "Rất tốt");
             } else if ("KHONG_NEN".equals(slot.level)) {
-                tvStatus.setText("Tránh đi");
-                tvStatus.setBackgroundResource(R.drawable.badge_red);
-                tvStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.danger));
+                applyStatusBadge(tvStatus, "KHONG_NEN", "Tránh đi");
             } else {
-                tvStatus.setText("Lưu ý");
-                tvStatus.setBackgroundResource(R.drawable.badge_amber);
-                tvStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.accent));
+                applyStatusBadge(tvStatus, "CANH_BAO", "Lưu ý");
             }
 
             Picasso.get()
@@ -314,8 +397,28 @@ public class WalkWeatherFragment extends Fragment {
         }
     }
 
+    private void hideKeyboard() {
+        if (!isAdded() || getActivity() == null) return;
+        InputMethodManager imm = (InputMethodManager) getActivity().getSystemService(android.content.Context.INPUT_METHOD_SERVICE);
+        View focus = getActivity().getCurrentFocus();
+        if (imm != null && focus != null) {
+            imm.hideSoftInputFromWindow(focus.getWindowToken(), 0);
+        }
+    }
+
     private void setLoading(boolean loading) {
         progressWeather.setVisibility(loading ? View.VISIBLE : View.GONE);
         btnFetchWeather.setEnabled(!loading);
+    }
+
+    @Override
+    public void onDestroyView() {
+        super.onDestroyView();
+        if (pendingSuggestRunnable != null) {
+            searchHandler.removeCallbacks(pendingSuggestRunnable);
+        }
+        if (weatherApiClient != null) {
+            weatherApiClient.cancelPendingSuggestions();
+        }
     }
 }

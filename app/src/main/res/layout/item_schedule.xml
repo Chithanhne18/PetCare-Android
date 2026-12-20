@@ -84,6 +84,22 @@
         android:layout_marginStart="8dp"
         android:focusable="false"
         android:focusableInTouchMode="false"
-        android:thumbTint="@color/primary"
-        android:trackTint="@color/primary_soft" />
+        android:thumbTint="@color/switch_thumb"
+        android:trackTint="@color/switch_track" />
+
+    <TextView
+        android:id="@+id/btnSchResolve"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:background="@drawable/badge_red"
+        android:focusable="false"
+        android:focusableInTouchMode="false"
+        android:paddingHorizontal="12dp"
+        android:paddingVertical="7dp"
+        android:text="Xử lý"
+        android:textColor="@color/danger"
+        android:textSize="12sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
 </LinearLayout>

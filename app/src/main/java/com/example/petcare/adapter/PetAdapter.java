@@ -12,6 +12,7 @@ import androidx.core.content.ContextCompat;
 
 import com.example.petcare.R;
 import com.example.petcare.model.Pet;
+import com.example.petcare.util.DateStatusHelper;
 import com.example.petcare.util.ImageUtils;
 
 import java.util.List;
@@ -89,9 +90,10 @@ public class PetAdapter extends BaseAdapter {
         Pet pet = petList.get(position);
         ImageUtils.bindPetImage(context, holder.imgPet, pet.getImagePath());
         holder.tvName.setText(pet.getName());
+        String ageText = DateStatusHelper.formatRealTimeAge(pet.getBirthDate(), pet.getAgeMonths());
         holder.tvMeta.setText(String.format(Locale.getDefault(),
-                "%s · %s · %d tháng · %.1f kg",
-                pet.getSpecies(), pet.getBreed(), pet.getAgeMonths(), pet.getWeightKg()));
+                "%s · %s · %s · %.1f kg",
+                pet.getSpecies(), pet.getBreed(), ageText, pet.getWeightKg()));
 
         String task = pet.getNextCareTask();
         holder.tvTask.setText((task == null || task.trim().isEmpty())

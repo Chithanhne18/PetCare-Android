@@ -13,10 +13,12 @@ public class Pet implements Serializable {
     private String species;
     private String breed;
     private int ageMonths;
+    private String birthDate;     // dd/MM/yyyy để tự động tính tuổi theo thời gian thực
     private double weightKg;
     private String imagePath;     // Tên drawable mặc định (pet_poodle) hoặc đường dẫn ảnh trong Internal Storage
     private String nextCareTask;
     private int isCaredToday;     // 1 = Đã chăm sóc hôm nay, 0 = Chưa
+    private String lastCaredDate; // dd/MM/yyyy để tự đặt lại khi sang ngày mới
     private String note;
 
     public Pet() {
@@ -29,16 +31,29 @@ public class Pet implements Serializable {
 
     public Pet(int id, int userId, String name, String species, String breed, int ageMonths,
                double weightKg, String imagePath, String nextCareTask, int isCaredToday, String note) {
+        this(id, userId, name, species, breed, ageMonths, "", weightKg, imagePath, nextCareTask, isCaredToday, note);
+    }
+
+    public Pet(int id, int userId, String name, String species, String breed, int ageMonths,
+               String birthDate, double weightKg, String imagePath, String nextCareTask, int isCaredToday, String note) {
+        this(id, userId, name, species, breed, ageMonths, birthDate, weightKg, imagePath, nextCareTask, isCaredToday, "", note);
+    }
+
+    public Pet(int id, int userId, String name, String species, String breed, int ageMonths,
+               String birthDate, double weightKg, String imagePath, String nextCareTask,
+               int isCaredToday, String lastCaredDate, String note) {
         this.id = id;
         this.userId = userId;
         this.name = name;
         this.species = species;
         this.breed = breed;
         this.ageMonths = ageMonths;
+        this.birthDate = birthDate == null ? "" : birthDate;
         this.weightKg = weightKg;
         this.imagePath = imagePath;
         this.nextCareTask = nextCareTask;
         this.isCaredToday = isCaredToday;
+        this.lastCaredDate = lastCaredDate == null ? "" : lastCaredDate;
         this.note = note;
     }
 
@@ -60,6 +75,9 @@ public class Pet implements Serializable {
     public int getAgeMonths() { return ageMonths; }
     public void setAgeMonths(int ageMonths) { this.ageMonths = ageMonths; }
 
+    public String getBirthDate() { return birthDate == null ? "" : birthDate; }
+    public void setBirthDate(String birthDate) { this.birthDate = birthDate == null ? "" : birthDate; }
+
     public double getWeightKg() { return weightKg; }
     public void setWeightKg(double weightKg) { this.weightKg = weightKg; }
 
@@ -73,6 +91,9 @@ public class Pet implements Serializable {
     public void setIsCaredToday(int isCaredToday) { this.isCaredToday = isCaredToday; }
 
     public boolean isCaredToday() { return isCaredToday == 1; }
+
+    public String getLastCaredDate() { return lastCaredDate == null ? "" : lastCaredDate; }
+    public void setLastCaredDate(String lastCaredDate) { this.lastCaredDate = lastCaredDate == null ? "" : lastCaredDate; }
 
     public String getNote() { return note; }
     public void setNote(String note) { this.note = note; }

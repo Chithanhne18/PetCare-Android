@@ -7,6 +7,7 @@ import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
 import android.util.Log;
 
+import com.example.petcare.util.DateStatusHelper;
 import com.example.petcare.util.PasswordUtils;
 
 import java.text.SimpleDateFormat;
@@ -23,7 +24,7 @@ public class PetDatabaseHelper extends SQLiteOpenHelper {
 
     private static final String TAG = "PetCareDB";
     public static final String DB_NAME = "PetCare.db";
-    public static final int DB_VERSION = 2;
+    public static final int DB_VERSION = 8;
 
     // Bảng 1: users (một vai trò duy nhất là chủ nuôi thú cưng)
     public static final String TABLE_USERS = "users";
@@ -31,6 +32,9 @@ public class PetDatabaseHelper extends SQLiteOpenHelper {
     public static final String COL_USER_USERNAME = "username";
     public static final String COL_USER_PASSWORD_HASH = "password_hash";
     public static final String COL_USER_FULL_NAME = "full_name";
+    public static final String COL_USER_EMAIL = "email";
+    public static final String COL_USER_PHONE = "phone";
+    public static final String COL_USER_AVATAR = "avatar_path";
     public static final String COL_USER_CREATED_AT = "created_at";
 
     // Bảng 2: pets (gắn user_id để tách riêng dữ liệu từng tài khoản)
@@ -41,10 +45,12 @@ public class PetDatabaseHelper extends SQLiteOpenHelper {
     public static final String COL_PET_SPECIES = "species";
     public static final String COL_PET_BREED = "breed";
     public static final String COL_PET_AGE = "age_months";
+    public static final String COL_PET_BIRTH_DATE = "birth_date";
     public static final String COL_PET_WEIGHT = "weight_kg";
     public static final String COL_PET_IMAGE = "image_path";
     public static final String COL_PET_TASK = "next_care_task";
     public static final String COL_PET_CARED = "is_cared_today";
+    public static final String COL_PET_LAST_CARED_DATE = "last_cared_date";
     public static final String COL_PET_NOTE = "note";
 
     // Bảng 2: care_schedules (có khóa ngoại liên kết tới pets)
@@ -58,6 +64,7 @@ public class PetDatabaseHelper extends SQLiteOpenHelper {
     public static final String COL_SCH_TIME = "due_time";
     public static final String COL_SCH_IMPORTANT = "is_important";
     public static final String COL_SCH_DONE = "is_done";
+    public static final String COL_SCH_REPEAT_DAYS = "repeat_days";
     public static final String COL_SCH_NOTE = "note";
 
     // Bảng 3: pet_guides
@@ -70,6 +77,16 @@ public class PetDatabaseHelper extends SQLiteOpenHelper {
     public static final String COL_GUIDE_GROOMING = "grooming_guide";
     public static final String COL_GUIDE_ISSUES = "common_issues";
     public static final String COL_GUIDE_URL = "guide_url";
+
+    // Bảng 5: chat_messages (lưu lịch sử hội thoại AI riêng từng tài khoản)
+    public static final String TABLE_CHAT = "chat_messages";
+    public static final String COL_CHAT_ID = "id";
+    public static final String COL_CHAT_USER_ID = "user_id";
+    public static final String COL_CHAT_TYPE = "msg_type";
+    public static final String COL_CHAT_TEXT = "text";
+    public static final String COL_CHAT_TIME = "time_label";
+    public static final String COL_CHAT_IS_ERROR = "is_error";
+    public static final String COL_CHAT_IMAGE = "image_path";
 
     public PetDatabaseHelper(Context context) {
         super(context, DB_NAME, null, DB_VERSION);
@@ -104,10 +121,12 @@ public class PetDatabaseHelper extends SQLiteOpenHelper {
                     + COL_PET_SPECIES + " TEXT NOT NULL, "
                     + COL_PET_BREED + " TEXT NOT NULL, "
                     + COL_PET_AGE + " INTEGER DEFAULT 6, "
+                    + COL_PET_BIRTH_DATE + " TEXT DEFAULT '', "
                     + COL_PET_WEIGHT + " REAL DEFAULT 2.0, "
                     + COL_PET_IMAGE + " TEXT NOT NULL, "
                     + COL_PET_TASK + " TEXT, "
                     + COL_PET_CARED + " INTEGER DEFAULT 0, "
+                    + COL_PET_LAST_CARED_DATE + " TEXT DEFAULT '', "
                     + COL_PET_NOTE + " TEXT, "
                     + "FOREIGN KEY (" + COL_PET_USER_ID + ") REFERENCES "
                     + TABLE_USERS + "(" + COL_USER_ID + ") ON DELETE CASCADE)";
@@ -122,6 +141,7 @@ public class PetDatabaseHelper extends SQLiteOpenHelper {
                     + COL_SCH_TIME + " TEXT NOT NULL, "
                     + COL_SCH_IMPORTANT + " INTEGER DEFAULT 0, "
                     + COL_SCH_DONE + " INTEGER DEFAULT 0, "
+                    + COL_SCH_REPEAT_DAYS + " INTEGER DEFAULT 0, "
                     + COL_SCH_NOTE + " TEXT, "
                     + "FOREIGN KEY (" + COL_SCH_PET_ID + ") REFERENCES "
                     + TABLE_PETS + "(" + COL_PET_ID + ") ON DELETE CASCADE)";
@@ -140,6 +160,7 @@ public class PetDatabaseHelper extends SQLiteOpenHelper {
             db.execSQL(createPetsSql);
             db.execSQL(createSchedulesSql);
             db.execSQL(createGuidesSql);
+            db.execSQL(buildCreateChatSql());
 
             long demoUserId = ensureDemoUser(db);
             seedPetGuides(db);
@@ -160,7 +181,7 @@ public class PetDatabaseHelper extends SQLiteOpenHelper {
     }
 
     /**
-     * Được gọi khi tăng DB_VERSION: bảo toàn dữ liệu thú cưng/lịch cũ từ bản 1 sang bản 2.
+     * Được gọi khi tăng DB_VERSION: bảo toàn dữ liệu người dùng, thú cưng và lịch cũ.
      */
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
@@ -176,6 +197,93 @@ public class PetDatabaseHelper extends SQLiteOpenHelper {
             ownerValues.put(COL_PET_USER_ID, demoUserId);
             db.update(TABLE_PETS, ownerValues, COL_PET_USER_ID + " IS NULL OR " + COL_PET_USER_ID + " <= 0", null);
         }
+        if (oldVersion < 3) {
+            if (!hasColumn(db, TABLE_USERS, COL_USER_EMAIL)) {
+                db.execSQL("ALTER TABLE " + TABLE_USERS
+                        + " ADD COLUMN " + COL_USER_EMAIL + " TEXT DEFAULT ''");
+            }
+            if (!hasColumn(db, TABLE_USERS, COL_USER_PHONE)) {
+                db.execSQL("ALTER TABLE " + TABLE_USERS
+                        + " ADD COLUMN " + COL_USER_PHONE + " TEXT DEFAULT ''");
+            }
+            ContentValues demoContact = new ContentValues();
+            demoContact.put(COL_USER_EMAIL, "demo@petcare.vn");
+            demoContact.put(COL_USER_PHONE, "0901234567");
+            db.update(TABLE_USERS, demoContact,
+                    COL_USER_USERNAME + "='demo' AND (" + COL_USER_EMAIL + " IS NULL OR " + COL_USER_EMAIL + "='')",
+                    null);
+        }
+        if (oldVersion < 4) {
+            if (!hasColumn(db, TABLE_PETS, COL_PET_BIRTH_DATE)) {
+                db.execSQL("ALTER TABLE " + TABLE_PETS
+                        + " ADD COLUMN " + COL_PET_BIRTH_DATE + " TEXT DEFAULT ''");
+            }
+            // Suy ra ngày sinh tương đối cho các thú cưng đã lưu trước đó để không mất dữ liệu
+            Cursor cursor = null;
+            try {
+                cursor = db.rawQuery("SELECT " + COL_PET_ID + ", " + COL_PET_AGE + ", " + COL_PET_BIRTH_DATE
+                        + " FROM " + TABLE_PETS, null);
+                while (cursor.moveToNext()) {
+                    String existingBd = cursor.isNull(2) ? "" : cursor.getString(2);
+                    if (existingBd == null || existingBd.trim().isEmpty()) {
+                        int id = cursor.getInt(0);
+                        int ageMonths = cursor.getInt(1);
+                        String computedBd = DateStatusHelper.birthDateFromAge(ageMonths, 1);
+                        ContentValues cv = new ContentValues();
+                        cv.put(COL_PET_BIRTH_DATE, computedBd);
+                        db.update(TABLE_PETS, cv, COL_PET_ID + "=?", new String[]{String.valueOf(id)});
+                    }
+                }
+            } finally {
+                if (cursor != null) {
+                    cursor.close();
+                }
+            }
+        }
+        if (oldVersion < 5) {
+            db.execSQL(buildCreateChatSql());
+        }
+        if (oldVersion < 6) {
+            if (!hasColumn(db, TABLE_USERS, COL_USER_AVATAR)) {
+                db.execSQL("ALTER TABLE " + TABLE_USERS
+                        + " ADD COLUMN " + COL_USER_AVATAR + " TEXT DEFAULT ''");
+            }
+            ContentValues imgFix = new ContentValues();
+            imgFix.put(COL_PET_IMAGE, "pet_siamese");
+            db.update(TABLE_PETS, imgFix, COL_PET_IMAGE + "='pet_ragdoll'", null);
+        }
+        if (oldVersion < 7) {
+            // Cập nhật bảng cẩm nang (không có khóa ngoại trỏ tới) lên 13 giống chó mèo với ảnh thật Wikipedia
+            db.delete(TABLE_GUIDES, null, null);
+            seedPetGuides(db);
+        }
+        if (oldVersion < 8) {
+            // Bổ sung ngày chăm sóc gần nhất (tự đặt lại sau nửa đêm) và chu kỳ lặp lịch hẹn
+            if (!hasColumn(db, TABLE_PETS, COL_PET_LAST_CARED_DATE)) {
+                db.execSQL("ALTER TABLE " + TABLE_PETS
+                        + " ADD COLUMN " + COL_PET_LAST_CARED_DATE + " TEXT DEFAULT ''");
+                ContentValues caredToday = new ContentValues();
+                caredToday.put(COL_PET_LAST_CARED_DATE, DateStatusHelper.todayFormatted());
+                db.update(TABLE_PETS, caredToday, COL_PET_CARED + "=1", null);
+            }
+            if (!hasColumn(db, TABLE_SCHEDULES, COL_SCH_REPEAT_DAYS)) {
+                db.execSQL("ALTER TABLE " + TABLE_SCHEDULES
+                        + " ADD COLUMN " + COL_SCH_REPEAT_DAYS + " INTEGER DEFAULT 0");
+            }
+        }
+    }
+
+    private String buildCreateChatSql() {
+        return "CREATE TABLE IF NOT EXISTS " + TABLE_CHAT + " ("
+                + COL_CHAT_ID + " INTEGER PRIMARY KEY AUTOINCREMENT, "
+                + COL_CHAT_USER_ID + " INTEGER NOT NULL, "
+                + COL_CHAT_TYPE + " INTEGER NOT NULL, "
+                + COL_CHAT_TEXT + " TEXT NOT NULL, "
+                + COL_CHAT_TIME + " TEXT NOT NULL, "
+                + COL_CHAT_IS_ERROR + " INTEGER DEFAULT 0, "
+                + COL_CHAT_IMAGE + " TEXT DEFAULT '', "
+                + "FOREIGN KEY (" + COL_CHAT_USER_ID + ") REFERENCES "
+                + TABLE_USERS + "(" + COL_USER_ID + ") ON DELETE CASCADE)";
     }
 
     private String buildCreateUsersSql() {
@@ -184,6 +292,9 @@ public class PetDatabaseHelper extends SQLiteOpenHelper {
                 + COL_USER_USERNAME + " TEXT NOT NULL UNIQUE, "
                 + COL_USER_PASSWORD_HASH + " TEXT NOT NULL, "
                 + COL_USER_FULL_NAME + " TEXT NOT NULL, "
+                + COL_USER_EMAIL + " TEXT DEFAULT '', "
+                + COL_USER_PHONE + " TEXT DEFAULT '', "
+                + COL_USER_AVATAR + " TEXT DEFAULT '', "
                 + COL_USER_CREATED_AT + " TEXT NOT NULL)";
     }
 
@@ -207,6 +318,8 @@ public class PetDatabaseHelper extends SQLiteOpenHelper {
         userValues.put(COL_USER_USERNAME, "demo");
         userValues.put(COL_USER_PASSWORD_HASH, PasswordUtils.hashPassword("123456"));
         userValues.put(COL_USER_FULL_NAME, "Chủ nuôi mẫu");
+        userValues.put(COL_USER_EMAIL, "chunuoi.mau@gmail.com");
+        userValues.put(COL_USER_PHONE, "0901234567");
         userValues.put(COL_USER_CREATED_AT,
                 new SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(new Date()));
         return db.insert(TABLE_USERS, null, userValues);
@@ -251,6 +364,16 @@ public class PetDatabaseHelper extends SQLiteOpenHelper {
                 "Chải lông 3 đến 4 lần mỗi tuần, lau khô tai sau khi tắm và vận động ngoài trời vào sáng sớm hoặc chiều mát.",
                 "Loạn sản xương hông, viêm tai, dị ứng ngoài da và thừa cân.",
                 "https://vi.wikipedia.org/wiki/Golden_Retriever");
+        insertGuide(db, "Phốc sóc", "Chó cảnh", "pet_pomeranian",
+                "Chia 2 đến 3 bữa nhỏ với hạt kích cỡ toy giàu đạm, kiểm soát lượng bánh thưởng để tránh thừa cân.",
+                "Chải bộ lông kép bông xù mỗi ngày, cắt tỉa gọn lông bàn chân và hạn chế cạo sát lông sát da.",
+                "Trật xương bánh chè, rụng lông Alopecia X, bệnh răng miệng và dễ sốc nhiệt khi trời nóng.",
+                "https://vi.wikipedia.org/wiki/Ch%C3%B3_Ph%E1%BB%91c_s%C3%B3c");
+        insertGuide(db, "Shiba Inu", "Chó cảnh", "pet_shiba",
+                "Ưu tiên thức ăn cân bằng giàu omega 3 bảo vệ lông, không cho ăn thức ăn mặn hoặc nhiều gia vị.",
+                "Chải lông kỹ vào hai mùa thay lông mỗi năm, tắm 3 đến 4 tuần một lần và dắt đi dạo vận động đều đặn.",
+                "Dị ứng ngoài da, trật xương bánh chè, tăng nhãn áp và bướng bỉnh nếu thiếu huấn luyện sớm.",
+                "https://vi.wikipedia.org/wiki/Shiba_Inu");
         insertGuide(db, "Mèo Anh lông ngắn", "Mèo cảnh", "pet_british_shorthair",
                 "Hạt ít tinh bột kết hợp pate cấp ẩm để giảm nguy cơ sỏi tiết niệu, đặt bát nước sạch cách xa bát ăn.",
                 "Chải lông 2 lần mỗi tuần, lau mắt bằng nước muối sinh lý và cắt móng định kỳ 2 tuần một lần.",
@@ -266,24 +389,39 @@ public class PetDatabaseHelper extends SQLiteOpenHelper {
                 "Bố trí bậc thấp giúp mèo leo trèo an toàn, giữ khay vệ sinh khô sạch và chải lông đều đặn.",
                 "Đau lưng hoặc khớp, nhiễm rận tai và kích ứng da bụng do gần mặt đất.",
                 "https://vi.wikipedia.org/wiki/M%C3%A8o_Munchkin");
-        insertGuide(db, "Mèo Ragdoll", "Mèo cảnh", "pet_ragdoll",
-                "Bổ sung protein động vật và omega 3 duy trì bộ lông bán dài mềm mượt, kiểm soát búi lông đường ruột.",
-                "Chải lông nhẹ nhàng 3 lần mỗi tuần, kiểm tra da dưới nách và tai định kỳ để sớm phát hiện mẩn đỏ.",
-                "Bệnh cơ tim phì đại, rối loạn búi lông và viêm lợi nhẹ.",
-                "https://vi.wikipedia.org/wiki/M%C3%A8o_Ragdoll");
+        insertGuide(db, "Mèo Xiêm", "Mèo cảnh", "pet_siamese",
+                "Chế độ ăn giàu protein động vật, chia nhỏ bữa và luôn để sẵn nước sạch khuyến khích uống đủ nước.",
+                "Bộ lông ngắn dễ chăm chỉ cần chải 1 đến 2 lần mỗi tuần, vệ sinh răng miệng và chơi tương tác mỗi ngày.",
+                "Vấn đề hô hấp nhẹ, viêm lợi hoặc răng miệng, nhạy cảm lạnh và dễ buồn chán nếu ở một mình lâu.",
+                "https://vi.wikipedia.org/wiki/M%C3%A8o_Xi%C3%AAm");
+        insertGuide(db, "Mèo Tai cụp", "Mèo cảnh", "pet_scottish_fold",
+                "Bổ sung thức ăn giàu dưỡng chất bảo vệ sụn khớp, kiểm soát cân nặng vừa phải để giảm tải lên chân.",
+                "Kiểm tra và lau sạch bên trong đôi tai cụp mỗi tuần bằng dung dịch dịu nhẹ, chải lông đều đặn.",
+                "Thoái hóa xương sụn đặc trưng, tích tụ ráy tai gây viêm, bệnh thận đa nang và bệnh tim mạch.",
+                "https://vi.wikipedia.org/wiki/M%C3%A8o_tai_c%E1%BB%A5p");
+        insertGuide(db, "Mèo Maine Coon", "Mèo cảnh", "pet_maine_coon",
+                "Khẩu phần cao hơn mèo thường do vóc dáng lớn, bổ sung taurine, omega 3 và thức ăn ướt mỗi ngày.",
+                "Chải bộ lông dày và bờm cổ 3 đến 4 lần mỗi tuần, dùng lược gỡ rối nhẹ nhàng và chuẩn bị khay cát cỡ lớn.",
+                "Bệnh cơ tim phì đại, loạn sản xương hông, rối loạn búi lông và tích tụ mảng bám răng.",
+                "https://vi.wikipedia.org/wiki/M%C3%A8o_Maine_Coon");
+        insertGuide(db, "Mèo Sphynx", "Mèo cảnh", "pet_sphynx",
+                "Nhu cầu năng lượng cao hơn để giữ ấm cơ thể, ưu tiên thức ăn giàu protein, chia nhiều bữa nhỏ và cấp đủ nước.",
+                "Tắm bằng sữa tắm dịu nhẹ mỗi tuần một lần để loại bỏ dầu thừa trên da, lau tai thường xuyên và tránh nắng gắt.",
+                "Nhạy cảm lạnh và cháy nắng, tích tụ dầu nhờn gây viêm da, bệnh cơ tim phì đại và nha chu.",
+                "https://vi.wikipedia.org/wiki/M%C3%A8o_Sphinx");
     }
 
     private void seedInitialSchedules(SQLiteDatabase db, long idBong, long idMilo, long idMiu) {
         insertScheduleSample(db, idBong, "Bông", "Tẩy giun", "Tẩy giun định kỳ tháng này",
-                offsetDate(-1), "08:30", 1, 0, "Mua viên tẩy giun đúng cân nặng 4.2 kg.");
+                offsetDate(-1), "08:30", 1, 0, 30, "Mua viên tẩy giun đúng cân nặng 4.2 kg.");
         insertScheduleSample(db, idMilo, "Milo", "Tiêm phòng", "Tiêm nhắc vắc xin 7 bệnh mũi 3",
-                offsetDate(0), "16:00", 1, 0, "Phòng khám thú y gần nhà, nhớ mang sổ tiêm.");
+                offsetDate(0), "20:00", 1, 0, 0, "Phòng khám thú y gần nhà, nhớ mang sổ tiêm.");
         insertScheduleSample(db, idBong, "Bông", "Tắm rửa", "Tắm sấy và vệ sinh tai",
-                offsetDate(2), "09:00", 0, 0, "Dùng sữa tắm dịu nhẹ cho da nhạy cảm.");
+                offsetDate(2), "09:00", 0, 0, 7, "Dùng sữa tắm dịu nhẹ cho da nhạy cảm.");
         insertScheduleSample(db, idMiu, "Miu", "Cắt móng", "Cắt móng định kỳ hai tuần",
-                offsetDate(-2), "19:00", 0, 1, "Đã cắt xong nhẹ nhàng.");
+                offsetDate(-2), "19:00", 0, 1, 0, "Đã cắt xong nhẹ nhàng.");
         insertScheduleSample(db, idMiu, "Miu", "Cân nặng", "Cân kiểm tra định kỳ cuối tháng",
-                offsetDate(5), "18:00", 0, 0, "Mục tiêu giữ quanh mức 3.8 đến 4.0 kg.");
+                offsetDate(5), "18:00", 0, 0, 30, "Mục tiêu giữ quanh mức 3.8 đến 4.0 kg.");
     }
 
     private String offsetDate(int daysOffset) {
@@ -313,16 +451,19 @@ public class PetDatabaseHelper extends SQLiteOpenHelper {
         values.put(COL_PET_SPECIES, species);
         values.put(COL_PET_BREED, breed);
         values.put(COL_PET_AGE, age);
+        values.put(COL_PET_BIRTH_DATE, DateStatusHelper.birthDateFromAge(age, 1));
         values.put(COL_PET_WEIGHT, weight);
         values.put(COL_PET_IMAGE, imagePath);
         values.put(COL_PET_TASK, task);
         values.put(COL_PET_CARED, cared);
+        values.put(COL_PET_LAST_CARED_DATE, cared == 1 ? DateStatusHelper.todayFormatted() : "");
         values.put(COL_PET_NOTE, note);
         return db.insert(TABLE_PETS, null, values);
     }
 
     private void insertScheduleSample(SQLiteDatabase db, long petId, String petName, String category,
-                                      String title, String date, String time, int important, int done, String note) {
+                                      String title, String date, String time, int important, int done,
+                                      int repeatDays, String note) {
         ContentValues values = new ContentValues();
         values.put(COL_SCH_PET_ID, petId);
         values.put(COL_SCH_PET_NAME, petName);
@@ -332,6 +473,7 @@ public class PetDatabaseHelper extends SQLiteOpenHelper {
         values.put(COL_SCH_TIME, time);
         values.put(COL_SCH_IMPORTANT, important);
         values.put(COL_SCH_DONE, done);
+        values.put(COL_SCH_REPEAT_DAYS, repeatDays);
         values.put(COL_SCH_NOTE, note);
         db.insert(TABLE_SCHEDULES, null, values);
     }

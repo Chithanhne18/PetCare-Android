@@ -90,23 +90,24 @@
             android:textSize="15sp" />
 
         <TextView
+            android:id="@+id/tvForgotPassword"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:padding="6dp"
+            android:text="Quên mật khẩu?"
+            android:textColor="#E6FFFFFF"
+            android:textSize="14sp" />
+
+        <TextView
             android:id="@+id/tvGoToRegister"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="6dp"
             android:padding="8dp"
             android:text="Chưa có tài khoản? Đăng ký ngay"
             android:textColor="@color/white"
             android:textSize="15sp"
             android:textStyle="bold" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:gravity="center"
-            android:text="Tài khoản mẫu có sẵn: demo / 123456\nTrương Chí Thanh - Bùi Công Dũng"
-            android:textColor="#D9FFFFFF"
-            android:textSize="13sp" />
     </LinearLayout>
 </ScrollView>

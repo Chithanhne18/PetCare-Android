@@ -23,6 +23,7 @@ import com.example.petcare.activity.AddEditPetActivity;
 import com.example.petcare.adapter.PetAdapter;
 import com.example.petcare.database.PetDAO;
 import com.example.petcare.model.Pet;
+import com.example.petcare.util.ScheduleAlarmHelper;
 import com.example.petcare.util.SessionManager;
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
 
@@ -119,6 +120,7 @@ public class PetsFragment extends Fragment {
         if (edtSearchPet != null) {
             loadPets(edtSearchPet.getText().toString());
         }
+        notifyParentChanged();
     }
 
     public void loadPets(String keyword) {
@@ -165,6 +167,8 @@ public class PetsFragment extends Fragment {
                                 .setTitle("Xác nhận xóa")
                                 .setMessage("Xóa hồ sơ của " + pet.getName() + " sẽ đồng thời xóa các lịch chăm sóc liên quan. Tiếp tục?")
                                 .setPositiveButton("Xóa", (d, w) -> {
+                                    ScheduleAlarmHelper.cancelAlarmsForPet(
+                                            requireContext(), Math.max(1, sessionManager.getUserId()), pet.getId());
                                     petDAO.deletePet(pet.getId());
                                     Toast.makeText(requireContext(), "Đã xóa " + pet.getName(), Toast.LENGTH_SHORT).show();
                                     loadPets(edtSearchPet.getText().toString());

@@ -16,8 +16,8 @@
         android:padding="24dp">
 
         <ImageView
-            android:layout_width="88dp"
-            android:layout_height="88dp"
+            android:layout_width="80dp"
+            android:layout_height="80dp"
             android:contentDescription="Logo PetCare"
             android:scaleType="fitCenter"
             android:src="@drawable/pet_logo" />
@@ -25,17 +25,17 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="8dp"
             android:text="Đăng ký tài khoản"
             android:textColor="@color/white"
-            android:textSize="26sp"
+            android:textSize="25sp"
             android:textStyle="bold" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:layout_marginBottom="20dp"
+            android:layout_marginBottom="18dp"
             android:gravity="center"
             android:text="Tạo không gian riêng để quản lý chó mèo của bạn"
             android:textColor="#E6FFFFFF"
@@ -48,55 +48,81 @@
             android:background="@drawable/round_corner_login"
             android:hint="Họ và tên"
             android:inputType="textPersonName|textCapWords"
-            android:padding="15dp"
+            android:padding="14dp"
             android:textColor="@color/white"
             android:textColorHint="#CCFFFFFF"
-            android:textSize="15.5sp" />
+            android:textSize="15sp" />
+
+        <EditText
+            android:id="@+id/edtRegEmail"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/round_corner_login"
+            android:hint="Email liên kết (VD: ten@gmail.com)"
+            android:inputType="textEmailAddress"
+            android:padding="14dp"
+            android:textColor="@color/white"
+            android:textColorHint="#CCFFFFFF"
+            android:textSize="15sp" />
+
+        <EditText
+            android:id="@+id/edtRegPhone"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/round_corner_login"
+            android:hint="Số điện thoại (VD: 0901234567)"
+            android:inputType="phone"
+            android:padding="14dp"
+            android:textColor="@color/white"
+            android:textColorHint="#CCFFFFFF"
+            android:textSize="15sp" />
 
         <EditText
             android:id="@+id/edtRegUsername"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="10dp"
             android:background="@drawable/round_corner_login"
             android:hint="Tên đăng nhập (không dấu, không cách)"
             android:inputType="textNoSuggestions"
-            android:padding="15dp"
+            android:padding="14dp"
             android:textColor="@color/white"
             android:textColorHint="#CCFFFFFF"
-            android:textSize="15.5sp" />
+            android:textSize="15sp" />
 
         <EditText
             android:id="@+id/edtRegPassword"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="10dp"
             android:background="@drawable/round_corner_login"
             android:hint="Mật khẩu (tối thiểu 6 ký tự)"
             android:inputType="textPassword"
-            android:padding="15dp"
+            android:padding="14dp"
             android:textColor="@color/white"
             android:textColorHint="#CCFFFFFF"
-            android:textSize="15.5sp" />
+            android:textSize="15sp" />
 
         <EditText
             android:id="@+id/edtRegConfirm"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="10dp"
             android:background="@drawable/round_corner_login"
             android:hint="Nhập lại mật khẩu"
             android:inputType="textPassword"
-            android:padding="15dp"
+            android:padding="14dp"
             android:textColor="@color/white"
             android:textColorHint="#CCFFFFFF"
-            android:textSize="15.5sp" />
+            android:textSize="15sp" />
 
         <Button
             android:id="@+id/btnRegisterSubmit"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
+            android:layout_marginTop="18dp"
             android:backgroundTint="@color/white"
             android:padding="14dp"
             android:text="Tạo tài khoản"
@@ -109,7 +135,7 @@
             android:id="@+id/tvGoToLogin"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="14dp"
             android:padding="8dp"
             android:text="Đã có tài khoản? Quay lại Đăng nhập"
             android:textColor="@color/white"

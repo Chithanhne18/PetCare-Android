@@ -3,3 +3,9 @@
 sdk.dir=C\:\\Users\\YOUR_USER\\AppData\\Local\\Android\\Sdk
 OPENWEATHER_API_KEY=DAN_KHOA_OPENWEATHERMAP_CUA_BAN
 GEMINI_API_KEY=DAN_KHOA_GEMINI_CUA_BAN
+# Cau hinh SMTP gui ma OTP that qua email khi quen mat khau:
+# Voi Gmail: bat Xac minh 2 buoc -> tao Mat khau ung dung 16 ky tu dan vao SMTP_PASS
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=465
+SMTP_USER=email_gui_otp@gmail.com
+SMTP_PASS=mat_khau_ung_dung_16_ky_tu

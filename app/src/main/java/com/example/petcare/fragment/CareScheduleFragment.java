@@ -1,7 +1,10 @@
 package com.example.petcare.fragment;
 
+import android.Manifest;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -11,6 +14,8 @@ import android.widget.ListView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
@@ -22,10 +27,14 @@ import com.example.petcare.activity.AddEditScheduleActivity;
 import com.example.petcare.adapter.CareScheduleAdapter;
 import com.example.petcare.database.CareScheduleDAO;
 import com.example.petcare.model.CareSchedule;
+import com.example.petcare.receiver.ScheduleAlarmReceiver;
+import com.example.petcare.util.DateStatusHelper;
+import com.example.petcare.util.ScheduleAlarmHelper;
 import com.example.petcare.util.SessionManager;
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
 
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.List;
 
 /**
@@ -35,7 +44,7 @@ import java.util.List;
 public class CareScheduleFragment extends Fragment implements View.OnClickListener {
 
     private TextView tvSummary, tvEmpty;
-    private Button btnAll, btnToday, btnOverdue, btnDone;
+    private Button btnAll, btnToday, btnOverdue, btnDone, btnTestAlarm;
     private ListView lvSchedules;
     private FloatingActionButton fabAdd;
 
@@ -45,6 +54,22 @@ public class CareScheduleFragment extends Fragment implements View.OnClickListen
     private List<CareSchedule> schedules = new ArrayList<>();
     private int currentFilter = CareScheduleDAO.FILTER_ALL;
     private PetsFragment.OnDataChangedListener dataChangedListener;
+    private ActivityResultLauncher<String> notifPermissionLauncher;
+
+    @Override
+    public void onCreate(@Nullable Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        notifPermissionLauncher = registerForActivityResult(
+                new ActivityResultContracts.RequestPermission(),
+                granted -> {
+                    if (granted) {
+                        triggerTestAlarmWithDialog();
+                    } else {
+                        Toast.makeText(requireContext(), "Cần cấp quyền Thông báo để phát chuông báo thức", Toast.LENGTH_SHORT).show();
+                    }
+                }
+        );
+    }
 
     @Override
     public void onAttach(@NonNull Context context) {
@@ -66,6 +91,7 @@ public class CareScheduleFragment extends Fragment implements View.OnClickListen
         btnToday = view.findViewById(R.id.btnFilterToday);
         btnOverdue = view.findViewById(R.id.btnFilterOverdue);
         btnDone = view.findViewById(R.id.btnFilterDone);
+        btnTestAlarm = view.findViewById(R.id.btnTestAlarm);
         lvSchedules = view.findViewById(R.id.lvSchedules);
         fabAdd = view.findViewById(R.id.fabAddSchedule);
 
@@ -74,18 +100,42 @@ public class CareScheduleFragment extends Fragment implements View.OnClickListen
         btnToday.setOnClickListener(this);
         btnOverdue.setOnClickListener(this);
         btnDone.setOnClickListener(this);
+        btnTestAlarm.setOnClickListener(this);
         fabAdd.setOnClickListener(this);
 
         scheduleDAO = new CareScheduleDAO(requireContext());
         sessionManager = new SessionManager(requireContext());
-        adapter = new CareScheduleAdapter(requireContext(), schedules, (schedule, isDone) -> {
-            scheduleDAO.updateDoneStatus(schedule.getId(), isDone);
-            Toast.makeText(requireContext(),
-                    isDone ? "Đã đánh dấu hoàn thành" : "Đã mở lại lịch hẹn",
-                    Toast.LENGTH_SHORT).show();
-            refreshData();
-            if (dataChangedListener != null) {
-                dataChangedListener.onPetOrScheduleChanged();
+        adapter = new CareScheduleAdapter(requireContext(), schedules, new CareScheduleAdapter.OnScheduleActionListener() {
+            @Override
+            public void onToggleDone(CareSchedule schedule, boolean isDone) {
+                if (isDone && DateStatusHelper.getStatusCode(schedule.getDueDate(), schedule.getDueTime(), false) == DateStatusHelper.STATUS_OVERDUE) {
+                    Toast.makeText(requireContext(), "Lịch đã quá hạn, vui lòng dời lịch hoặc xóa", Toast.LENGTH_SHORT).show();
+                    refreshData();
+                    return;
+                }
+                scheduleDAO.updateDoneStatus(schedule.getId(), isDone);
+                schedule.setIsDone(isDone ? 1 : 0);
+                String nextInfo = "";
+                if (isDone) {
+                    ScheduleAlarmHelper.cancelAlarm(requireContext(), schedule.getId());
+                    nextInfo = createNextRepeatIfNeeded(schedule);
+                } else {
+                    ScheduleAlarmHelper.scheduleAlarm(requireContext(), schedule);
+                }
+                boolean nowOverdue = !isDone && DateStatusHelper.isDateTimeInPast(schedule.getDueDate(), schedule.getDueTime());
+                String msg = isDone
+                        ? (nextInfo.isEmpty() ? "Đã đánh dấu hoàn thành" : "Đã xong · Tự tạo kỳ lặp tiếp: " + nextInfo)
+                        : (nowOverdue ? "Lịch đã qua giờ hẹn - chuyển sang mục Quá hạn" : "Đã mở lại lịch hẹn");
+                Toast.makeText(requireContext(), msg, Toast.LENGTH_SHORT).show();
+                refreshData();
+                if (dataChangedListener != null) {
+                    dataChangedListener.onPetOrScheduleChanged();
+                }
+            }
+
+            @Override
+            public void onResolveOverdue(CareSchedule schedule) {
+                showOverdueActionDialog(schedule);
             }
         });
         lvSchedules.setAdapter(adapter);
@@ -103,6 +153,7 @@ public class CareScheduleFragment extends Fragment implements View.OnClickListen
                     .setTitle("Xóa lịch hẹn")
                     .setMessage("Bạn có chắc muốn xóa lịch \"" + selected.getTitle() + "\"?")
                     .setPositiveButton("Xóa", (d, w) -> {
+                        ScheduleAlarmHelper.cancelAlarm(requireContext(), selected.getId());
                         scheduleDAO.deleteSchedule(selected.getId());
                         refreshData();
                         if (dataChangedListener != null) {
@@ -137,6 +188,20 @@ public class CareScheduleFragment extends Fragment implements View.OnClickListen
             currentFilter = CareScheduleDAO.FILTER_DONE;
             updateFilterButtons();
             refreshData();
+        } else if (id == R.id.btnTestAlarm) {
+            if (ScheduleAlarmReceiver.isRinging()) {
+                ScheduleAlarmHelper.stopActiveAlarm(requireContext());
+                updateAlarmButtonState();
+                Toast.makeText(requireContext(), "Đã tắt chuông báo thức", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                    && ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.POST_NOTIFICATIONS)
+                    != PackageManager.PERMISSION_GRANTED) {
+                notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS);
+            } else {
+                triggerTestAlarmWithDialog();
+            }
         } else if (id == R.id.fabAddSchedule) {
             startActivity(new Intent(requireContext(), AddEditScheduleActivity.class));
         }
@@ -145,8 +210,45 @@ public class CareScheduleFragment extends Fragment implements View.OnClickListen
     @Override
     public void onResume() {
         super.onResume();
+        ScheduleAlarmReceiver.setOnRingingChangedListener(this::updateAlarmButtonState);
+        updateAlarmButtonState();
         updateFilterButtons();
         refreshData();
+    }
+
+    @Override
+    public void onPause() {
+        super.onPause();
+        ScheduleAlarmReceiver.setOnRingingChangedListener(null);
+    }
+
+    private void triggerTestAlarmWithDialog() {
+        ScheduleAlarmHelper.testAlarmNow(requireContext());
+        updateAlarmButtonState();
+        String msg = ScheduleAlarmReceiver.isAlarmVolumeZero(requireContext())
+                ? "Âm lượng Báo thức trên máy đang tắt! Hãy tăng âm lượng Báo thức để nghe chuông.\n\nBấm \"Tắt chuông\" bên dưới hoặc trên thông báo để dừng."
+                : "Chuông đang phát lặp lại theo âm lượng Báo thức.\n\nBấm \"Tắt chuông\" bên dưới, trên thông báo hoặc gạt Đã hoàn thành để tắt ngay.";
+        new AlertDialog.Builder(requireContext())
+                .setTitle("Chuông báo thức đang kêu")
+                .setMessage(msg)
+                .setPositiveButton("Tắt chuông", (d, w) -> {
+                    ScheduleAlarmHelper.stopActiveAlarm(requireContext());
+                    updateAlarmButtonState();
+                    Toast.makeText(requireContext(), "Đã tắt chuông báo thức", Toast.LENGTH_SHORT).show();
+                })
+                .setOnCancelListener(d -> {
+                    ScheduleAlarmHelper.stopActiveAlarm(requireContext());
+                    updateAlarmButtonState();
+                })
+                .show();
+    }
+
+    private void updateAlarmButtonState() {
+        if (!isAdded() || btnTestAlarm == null) return;
+        boolean ringing = ScheduleAlarmReceiver.isRinging();
+        btnTestAlarm.setText(ringing ? "Tắt chuông" : "Thử chuông");
+        btnTestAlarm.setBackgroundTintList(ContextCompat.getColorStateList(
+                requireContext(), ringing ? R.color.danger : R.color.primary_dark));
     }
 
     public void refreshData() {
@@ -155,12 +257,65 @@ public class CareScheduleFragment extends Fragment implements View.OnClickListen
         schedules = scheduleDAO.getSchedules(userId, currentFilter);
         adapter.updateData(schedules);
 
-        int pending = scheduleDAO.countPendingSchedules(userId);
-        int done = scheduleDAO.countDoneSchedules(userId);
-        tvSummary.setText(pending + " việc đang chờ · " + done + " việc đã xong");
+        int[] counts = scheduleDAO.getScheduleCounts(userId);
+        tvSummary.setText(counts[0] + " đang chờ · " + counts[1] + " quá hạn · " + counts[2] + " đã xong");
 
         tvEmpty.setVisibility(schedules.isEmpty() ? View.VISIBLE : View.GONE);
         lvSchedules.setVisibility(schedules.isEmpty() ? View.GONE : View.VISIBLE);
+    }
+
+    private String createNextRepeatIfNeeded(CareSchedule completed) {
+        if (completed.getRepeatDays() <= 0) return "";
+        if (scheduleDAO.hasOpenScheduleForPetAndTitle(completed.getPetId(), completed.getTitle())) {
+            return "";
+        }
+        Calendar cal = Calendar.getInstance();
+        cal.setTimeInMillis(DateStatusHelper.parseDateMillis(completed.getDueDate()));
+        cal.add(Calendar.DAY_OF_YEAR, completed.getRepeatDays());
+        while (DateStatusHelper.isDateTimeInPast(
+                DateStatusHelper.formatDate(cal.getTimeInMillis()), completed.getDueTime())) {
+            cal.add(Calendar.DAY_OF_YEAR, completed.getRepeatDays());
+        }
+        String nextDate = DateStatusHelper.formatDate(cal.getTimeInMillis());
+        CareSchedule next = new CareSchedule(
+                0, completed.getPetId(), completed.getPetName(), completed.getCategory(),
+                completed.getTitle(), nextDate, completed.getDueTime(),
+                completed.getIsImportant(), 0, completed.getRepeatDays(), completed.getNote()
+        );
+        long newId = scheduleDAO.insertSchedule(next);
+        next.setId((int) newId);
+        ScheduleAlarmHelper.scheduleAlarm(requireContext(), next);
+        return nextDate;
+    }
+
+    private void showOverdueActionDialog(CareSchedule schedule) {
+        String[] options = {"Dời sang ngày giờ mới", "Xóa lịch quá hạn"};
+        new AlertDialog.Builder(requireContext())
+                .setTitle("Xử lý lịch quá hạn")
+                .setItems(options, (dialog, which) -> {
+                    if (which == 0) {
+                        Intent intent = new Intent(requireContext(), AddEditScheduleActivity.class);
+                        intent.putExtra(AddEditScheduleActivity.EXTRA_SCHEDULE, schedule);
+                        startActivity(intent);
+                    } else {
+                        new AlertDialog.Builder(requireContext())
+                                .setTitle("Xác nhận xóa")
+                                .setMessage("Bạn có chắc muốn xóa lịch quá hạn \"" + schedule.getTitle() + "\"?")
+                                .setPositiveButton("Xóa", (d, w) -> {
+                                    ScheduleAlarmHelper.cancelAlarm(requireContext(), schedule.getId());
+                                    scheduleDAO.deleteSchedule(schedule.getId());
+                                    refreshData();
+                                    if (dataChangedListener != null) {
+                                        dataChangedListener.onPetOrScheduleChanged();
+                                    }
+                                    Toast.makeText(requireContext(), "Đã xóa lịch quá hạn", Toast.LENGTH_SHORT).show();
+                                })
+                                .setNegativeButton("Hủy", null)
+                                .show();
+                    }
+                })
+                .setNegativeButton("Đóng", null)
+                .show();
     }
 
     private void updateFilterButtons() {

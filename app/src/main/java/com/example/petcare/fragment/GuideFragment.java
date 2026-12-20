@@ -22,7 +22,7 @@ import com.example.petcare.model.PetGuide;
 import java.util.List;
 
 /**
- * Tab 3: Cẩm nang 8 giống chó mèo bằng GridView nâng cao 2 cột.
+ * Tab 3: Cẩm nang 13 giống chó mèo (6 chó, 7 mèo) bằng GridView nâng cao 2 cột.
  */
 public class GuideFragment extends Fragment {
 

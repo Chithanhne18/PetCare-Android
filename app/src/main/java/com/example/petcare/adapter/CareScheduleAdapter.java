@@ -21,16 +21,17 @@ import java.util.List;
  */
 public class CareScheduleAdapter extends BaseAdapter {
 
-    public interface OnScheduleToggleListener {
+    public interface OnScheduleActionListener {
         void onToggleDone(CareSchedule schedule, boolean isDone);
+        void onResolveOverdue(CareSchedule schedule);
     }
 
     private final Context context;
     private List<CareSchedule> schedules;
     private final LayoutInflater inflater;
-    private final OnScheduleToggleListener listener;
+    private final OnScheduleActionListener listener;
 
-    public CareScheduleAdapter(Context context, List<CareSchedule> schedules, OnScheduleToggleListener listener) {
+    public CareScheduleAdapter(Context context, List<CareSchedule> schedules, OnScheduleActionListener listener) {
         this.context = context;
         this.schedules = schedules;
         this.inflater = LayoutInflater.from(context);
@@ -64,6 +65,7 @@ public class CareScheduleAdapter extends BaseAdapter {
         TextView tvNote;
         TextView tvImportant;
         Switch swDone;
+        TextView btnResolve;
     }
 
     @Override
@@ -78,6 +80,7 @@ public class CareScheduleAdapter extends BaseAdapter {
             holder.tvNote = convertView.findViewById(R.id.tvSchNote);
             holder.tvImportant = convertView.findViewById(R.id.tvSchImportant);
             holder.swDone = convertView.findViewById(R.id.swSchDone);
+            holder.btnResolve = convertView.findViewById(R.id.btnSchResolve);
             convertView.setTag(holder);
         } else {
             holder = (ViewHolder) convertView.getTag();
@@ -85,7 +88,12 @@ public class CareScheduleAdapter extends BaseAdapter {
 
         CareSchedule item = schedules.get(position);
         holder.tvTitle.setText(item.getTitle());
-        holder.tvMeta.setText(item.getPetName() + " · " + item.getCategory() + " · " + item.getDueDate() + " " + item.getDueTime());
+        String repeatLabel = item.getRepeatLabel();
+        String meta = item.getPetName() + " · " + item.getCategory() + " · " + item.getDueDate() + " " + item.getDueTime();
+        if (!repeatLabel.isEmpty()) {
+            meta += " · Lặp " + repeatLabel.toLowerCase(java.util.Locale.ROOT);
+        }
+        holder.tvMeta.setText(meta);
 
         if (item.getNote() == null || item.getNote().trim().isEmpty()) {
             holder.tvNote.setVisibility(View.GONE);
@@ -96,8 +104,8 @@ public class CareScheduleAdapter extends BaseAdapter {
 
         holder.tvImportant.setVisibility(item.isImportant() ? View.VISIBLE : View.GONE);
 
-        int code = DateStatusHelper.getStatusCode(item.getDueDate(), item.isDone());
-        holder.tvStatus.setText(DateStatusHelper.getStatusLabel(item.getDueDate(), item.isDone()));
+        int code = DateStatusHelper.getStatusCode(item.getDueDate(), item.getDueTime(), item.isDone());
+        holder.tvStatus.setText(DateStatusHelper.getStatusLabel(item.getDueDate(), item.getDueTime(), item.isDone()));
         if (code == DateStatusHelper.STATUS_OVERDUE) {
             holder.tvStatus.setBackgroundResource(R.drawable.badge_red);
             holder.tvStatus.setTextColor(ContextCompat.getColor(context, R.color.danger));
@@ -112,14 +120,27 @@ public class CareScheduleAdapter extends BaseAdapter {
             holder.tvStatus.setTextColor(ContextCompat.getColor(context, R.color.primary));
         }
 
-        // Gỡ listener cũ trước khi setChecked để tránh vòng lặp khi ListView tái sử dụng view
+        // Lịch quá hạn không cho gạt thẳng sang Hoàn thành, thay bằng nút Xử lý (Dời lịch / Xóa)
         holder.swDone.setOnCheckedChangeListener(null);
-        holder.swDone.setChecked(item.isDone());
-        holder.swDone.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            if (listener != null) {
-                listener.onToggleDone(item, isChecked);
-            }
-        });
+        holder.btnResolve.setOnClickListener(null);
+        if (code == DateStatusHelper.STATUS_OVERDUE) {
+            holder.swDone.setVisibility(View.GONE);
+            holder.btnResolve.setVisibility(View.VISIBLE);
+            holder.btnResolve.setOnClickListener(v -> {
+                if (listener != null) {
+                    listener.onResolveOverdue(item);
+                }
+            });
+        } else {
+            holder.btnResolve.setVisibility(View.GONE);
+            holder.swDone.setVisibility(View.VISIBLE);
+            holder.swDone.setChecked(item.isDone());
+            holder.swDone.setOnCheckedChangeListener((buttonView, isChecked) -> {
+                if (listener != null) {
+                    listener.onToggleDone(item, isChecked);
+                }
+            });
+        }
 
         return convertView;
     }

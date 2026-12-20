@@ -23,6 +23,8 @@
         android:background="@color/primary"
         app:itemActiveIndicatorStyle="@null"
         app:itemIconTint="@color/color_navigation"
+        app:itemTextAppearanceActive="@style/BottomNavText"
+        app:itemTextAppearanceInactive="@style/BottomNavText"
         app:itemTextColor="@color/color_navigation"
         app:labelVisibilityMode="labeled"
         app:menu="@menu/menu_navigation" />

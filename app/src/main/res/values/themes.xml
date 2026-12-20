@@ -8,4 +8,8 @@
     </style>
 
     <style name="Theme.PetCareAI" parent="Base.Theme.PetCareAI" />
+
+    <style name="BottomNavText" parent="TextAppearance.Material3.LabelSmall">
+        <item name="android:textSize">11sp</item>
+    </style>
 </resources>
